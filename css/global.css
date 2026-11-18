@@ -42,7 +42,6 @@
   --emerald: #396848;
   --almond: #dec4ab;
   --end-bg: #06080f;
-  --end-grid-line: rgb(106 192 181 / 0.18);
   --glow-green: 125 255 168; /* acento luminoso (canales RGB) de cards y footer */
 }
 
@@ -639,10 +638,6 @@ main {
 
 .end {
   background-color: var(--end-bg);
-  background-image:
-    linear-gradient(var(--end-grid-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--end-grid-line) 1px, transparent 1px);
-  background-size: 30px 30px;
   display: flex;
   flex-flow: column nowrap;
   align-items: center;
