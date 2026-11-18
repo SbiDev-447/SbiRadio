@@ -7,8 +7,7 @@
   fallando dejamos el hint para que el usuario vuelva a disparar.
 */
 
-import { audio } from "./elements.js";
-import { mediaSession } from "./media-session.js";
+import { audio, statusText } from "./elements.js";
 import {
   LIVE_TEXT,
   RETRY_HINT,
@@ -19,6 +18,9 @@ import {
 
 const MAX_RETRIES = 2;
 const RETRY_DELAYS_MS = [1000, 3000];
+const STABLE_PLAYBACK_MS = 30000;
+const STALLED_RETRY_MS = 15000;
+const ONLINE_COOLDOWN_MS = 5000;
 
 const CONNECTING_TEXT = "Conectando…";
 /* Un corte más breve que esto no amerita cartel: evita parpadeos con el
@@ -27,11 +29,14 @@ const CONNECTING_DELAY_MS = 600;
 
 let retries = 0;
 let retryTimer = 0;
+let onlineTimer = 0;
+let stableTimer = 0;
+let stalledTimer = 0;
 let connecting = false;
 let connectingTimer = 0;
+let recoveryInProgress = false;
+let attemptId = 0;
 
-/* Cancela un reintento pendiente: si el stream se recuperó antes de
-   que dispare, no debe recargarlo a la fuerza (bug de carrera). */
 const clearRetry = () => {
   if (retryTimer) {
     clearTimeout(retryTimer);
@@ -39,59 +44,139 @@ const clearRetry = () => {
   }
 };
 
-/* Un gesto del usuario o la red que vuelve borran la deuda de reintentos. */
-export const resetRetries = () => {
-  retries = 0;
+const clearOnline = () => {
+  if (onlineTimer) {
+    clearTimeout(onlineTimer);
+    onlineTimer = 0;
+  }
+};
+
+const clearStable = () => {
+  if (stableTimer) {
+    clearTimeout(stableTimer);
+    stableTimer = 0;
+  }
+};
+
+const clearStalled = () => {
+  if (stalledTimer) {
+    clearTimeout(stalledTimer);
+    stalledTimer = 0;
+  }
+};
+
+const clearConnecting = () => {
+  if (connectingTimer) {
+    clearTimeout(connectingTimer);
+    connectingTimer = 0;
+  }
+};
+
+export const cancelPendingRecovery = () => {
   clearRetry();
+  clearOnline();
+  clearStable();
+  clearStalled();
+  clearConnecting();
+  connecting = false;
+  recoveryInProgress = false;
+  attemptId += 1;
+  hideStatus();
 };
 
 export const attempt = () => {
-  audio.load();
-  const played = audio.play();
-  if (played && typeof played.catch === "function") {
-    played.catch(() => showStatus(RETRY_HINT));
+  const currentAttempt = ++attemptId;
+  recoveryInProgress = true;
+
+  try {
+    audio.load();
+    const played = audio.play();
+    if (played && typeof played.catch === "function") {
+      played.catch((error) => {
+        if (currentAttempt !== attemptId) return;
+        recoveryInProgress = false;
+        if (error?.name !== "AbortError") showStatus(RETRY_HINT);
+      });
+    }
+  } catch (error) {
+    recoveryInProgress = false;
+    if (error?.name !== "AbortError") showStatus(RETRY_HINT);
   }
 };
 
 export const initResilience = () => {
   if (!audio) return;
 
-  const clearConnectingTimer = () => {
-    if (connectingTimer) {
-      clearTimeout(connectingTimer);
-      connectingTimer = 0;
+  const scheduleStableReset = () => {
+    if (stableTimer) return;
+    stableTimer = setTimeout(() => {
+      stableTimer = 0;
+      retries = 0;
+    }, STABLE_PLAYBACK_MS);
+  };
+
+  const scheduleRetry = () => {
+    if (retryTimer) return;
+    if (retries >= MAX_RETRIES) {
+      showStatus(RETRY_HINT);
+      return;
+    }
+
+    retries += 1;
+    showStatus(`Se cortó el stream. Reintentando (${retries}/${MAX_RETRIES})…`);
+    retryTimer = setTimeout(() => {
+      retryTimer = 0;
+      attempt();
+    }, RETRY_DELAYS_MS[retries - 1]);
+  };
+
+  const scheduleConnecting = () => {
+    clearStable();
+
+    if (!connecting && !connectingTimer) {
+      connectingTimer = setTimeout(() => {
+        connectingTimer = 0;
+        if (audio.paused || audio.error) return;
+        connecting = true;
+        showStatus(CONNECTING_TEXT);
+      }, CONNECTING_DELAY_MS);
+    }
+
+    if (!stalledTimer) {
+      stalledTimer = setTimeout(() => {
+        stalledTimer = 0;
+        if (audio.paused || audio.error) return;
+        connecting = true;
+        scheduleRetry();
+      }, STALLED_RETRY_MS);
     }
   };
 
-  /* Solo avisamos "Conectando…" si la reproducción sigue sin avanzar
-     pasado el debounce; si se recupera antes, el timer se cancela. */
-  const scheduleConnecting = () => {
-    if (connecting || connectingTimer) return;
-    connectingTimer = setTimeout(() => {
-      connectingTimer = 0;
-      if (audio.paused || audio.error) return;
-      connecting = true;
-      showStatus(CONNECTING_TEXT);
-    }, CONNECTING_DELAY_MS);
-  };
-
-  /* Hay reproducción real: cualquier aviso de conexión pendiente sobra. */
   const markPlaying = () => {
-    clearConnectingTimer();
-    if (!connecting) return;
+    if (audio.paused) return;
+
+    clearConnecting();
+    clearStalled();
+    clearRetry();
+    clearOnline();
+    scheduleStableReset();
     connecting = false;
-    showStatus(LIVE_TEXT, "live");
+    if (statusText?.textContent !== LIVE_TEXT) {
+      showStatus(LIVE_TEXT, "live");
+    }
   };
 
-  /* Un intento exitoso borra la deuda, el mensaje y los reintentos pendientes */
   audio.addEventListener("playing", () => {
+    recoveryInProgress = false;
     connecting = false;
-    clearConnectingTimer();
-    resetRetries();
+    clearConnecting();
+    clearStalled();
+    clearRetry();
+    clearOnline();
+    scheduleStableReset();
     showStatus(LIVE_TEXT, "live");
   });
 
-  /* Buffering de un stream en vivo: feedback mientras conecta */
   audio.addEventListener("waiting", () => {
     if (!audio.paused) scheduleConnecting();
   });
@@ -100,46 +185,34 @@ export const initResilience = () => {
     if (!audio.paused) scheduleConnecting();
   });
 
-  /* Algunos navegadores no vuelven a disparar `playing` cuando el audio se
-     recupera de un corte breve: si el tiempo avanza, hay reproducción. Sin
-     esto la placa se queda en "Conectando…" con el stream ya sonando. */
   audio.addEventListener("timeupdate", markPlaying);
 
   audio.addEventListener("pause", () => {
-    /* un pause disparado por el propio error no debe tapar el mensaje de fallo */
-    if (audio.error) return;
+    if (audio.error || recoveryInProgress) return;
     connecting = false;
-    clearConnectingTimer();
+    clearConnecting();
+    clearStalled();
+    clearStable();
+    clearRetry();
+    clearOnline();
     hideStatus();
   });
 
   audio.addEventListener("error", () => {
+    recoveryInProgress = false;
     connecting = false;
-    clearConnectingTimer();
-    clearRetry();
-    /* el lockscreen no debe seguir mostrando "reproduciendo" si el stream murió */
-    if (mediaSession) mediaSession.playbackState = "none";
-
-    if (retries >= MAX_RETRIES) {
-      showStatus(RETRY_HINT);
-      return;
-    }
-    retries += 1;
-    showStatus(`Se cortó el stream. Reintentando (${retries}/${MAX_RETRIES})…`);
-    retryTimer = setTimeout(() => {
-      retryTimer = 0;
-      attempt();
-    }, RETRY_DELAYS_MS[retries - 1] ?? 1000);
+    clearConnecting();
+    clearStalled();
+    clearStable();
+    scheduleRetry();
   });
 
-  /* Gestos del usuario y red que vuelve le devuelven los intentos */
-  audio.addEventListener("click", resetRetries);
-
-  /* Solo reintenta si el reproductor está detenido por un fallo. Si sigue
-     sonando, el navegador se recupera solo: recargarlo cortaría el audio. */
   window.addEventListener("online", () => {
-    if (!isStatusVisible() || !audio.paused) return;
-    resetRetries();
-    attempt();
+    if (!isStatusVisible() || !audio.paused || onlineTimer || retryTimer) return;
+    onlineTimer = setTimeout(() => {
+      onlineTimer = 0;
+      if (!isStatusVisible() || !audio.paused || retryTimer) return;
+      scheduleRetry();
+    }, ONLINE_COOLDOWN_MS);
   });
 };

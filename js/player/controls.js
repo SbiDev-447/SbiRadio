@@ -12,7 +12,10 @@ import {
   playToggle,
   volumeInput,
 } from "./elements.js";
-import { attempt, resetRetries } from "./resilience.js";
+import {
+  attempt,
+  cancelPendingRecovery,
+} from "./resilience.js";
 import { RETRY_HINT, showStatus } from "./status.js";
 
 export const initControls = () => {
@@ -46,13 +49,14 @@ export const initControls = () => {
 
   playToggle.addEventListener("click", () => {
     if (!audio.paused) {
+      cancelPendingRecovery();
       audio.pause();
       return;
     }
 
     /* Reintento manual: descarta reintentos pendientes y, si el stream
        quedó en error, recarga la fuente antes de reproducir. */
-    resetRetries();
+    cancelPendingRecovery();
     if (audio.error) {
       attempt();
       return;
@@ -60,7 +64,9 @@ export const initControls = () => {
 
     const played = audio.play();
     if (played && typeof played.catch === "function") {
-      played.catch(() => showStatus(RETRY_HINT));
+      played.catch((error) => {
+        if (error?.name !== "AbortError") showStatus(RETRY_HINT);
+      });
     }
   });
 

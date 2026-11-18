@@ -3,9 +3,12 @@
 */
 
 import { audio } from "./elements.js";
+import {
+  attempt,
+  cancelPendingRecovery,
+} from "./resilience.js";
 
-/* Media Session disponible (o null). Se resuelve al cargar el módulo
-   porque la resiliencia lo consulta para limpiar el estado del sistema. */
+/* Resolve Media Session once so playback controls can register system actions. */
 export const mediaSession =
   "mediaSession" in navigator && typeof MediaMetadata === "function"
     ? navigator.mediaSession
@@ -38,14 +41,28 @@ export const initMediaSession = () => {
 
   try {
     mediaSession.setActionHandler("play", () => {
+      cancelPendingRecovery();
+      if (audio.error) {
+        attempt();
+        return;
+      }
+
       const played = audio.play();
       if (played && typeof played.catch === "function") played.catch(() => {});
     });
-    mediaSession.setActionHandler("pause", () => audio.pause());
-    mediaSession.setActionHandler("stop", () => audio.pause());
+    const pause = () => {
+      cancelPendingRecovery();
+      audio.pause();
+    };
+    mediaSession.setActionHandler("pause", pause);
+    mediaSession.setActionHandler("stop", pause);
   } catch {
     /* acciones no soportadas: los controles nativos siguen operando */
   }
+
+  audio.addEventListener("error", () => {
+    mediaSession.playbackState = "none";
+  });
 
   audio.addEventListener("playing", () => {
     mediaSession.playbackState = "playing";
