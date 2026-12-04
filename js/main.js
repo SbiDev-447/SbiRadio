@@ -34,6 +34,7 @@ import { initResilience } from "./player/resilience.js";
 import { initListeners } from "./listeners.js";
 import { initVolume } from "./player/volume.js";
 import { initControls } from "./player/controls.js";
+import { initVisualizer } from "./player/visualizer.js";
 import { initMediaSession } from "./player/media-session.js";
 import { initShare } from "./share.js";
 
@@ -44,6 +45,7 @@ if (audio && statusReady) {
   initResilience();
   initListeners();
   initVolume();
+  initVisualizer();
   initControls();
   initMediaSession();
 }

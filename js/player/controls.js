@@ -16,6 +16,7 @@ import {
   attempt,
   cancelPendingRecovery,
 } from "./resilience.js";
+import { startVisualizer } from "./visualizer.js";
 import { RETRY_HINT, showStatus } from "./status.js";
 
 export const initControls = () => {
@@ -62,6 +63,7 @@ export const initControls = () => {
       return;
     }
 
+    startVisualizer();
     const played = audio.play();
     if (played && typeof played.catch === "function") {
       played.catch((error) => {

@@ -120,34 +120,31 @@ header {
 }
 
 main {
-  display: flex; /* una sola columna: el player se centra solo */
-  flex: 0 0 auto; /* no crece: el fondo de oleaje queda pegado al reproductor */
-  flex-direction: column;
-  align-items: center;
+  display: flex;
+  flex: 0 0 auto; /* Keep the wood cabinet snug around the player and display. */
+  flex-direction: row;
+  align-items: stretch;
   justify-content: center;
-  gap: 1.5rem;
-  /* más aire vertical: la banda de oleaje ocupa más alto alrededor del player */
-  padding: clamp(2.5rem, 6vw, 5rem) 1.5rem;
+  gap: clamp(1rem, 2vw, 1.5rem);
+  padding: 1.25rem;
   width: 100%;
-  background-image: url("../assets/img/bg.webp");
-  background-size: cover;
-  background-position: center;
+  /* Wood cabinet behind the complete player console. */
+  background-image:
+    radial-gradient(circle, rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.2)),
+    url("../assets/img/bg-player.webp");
 
   .player-container {
     display: flex;
     flex-direction: column; /* player + indicador del stream, apilados y centrados */
     justify-content: center;
     align-items: center;
+    flex: 1 1 0;
+    min-width: 0;
     gap: 0.375rem;
-    width: 100%;
-    max-width: 640px; /* la caja no se estira en pantallas anchas */
+    width: auto;
+    max-width: none;
     padding: 1.5rem 1.25rem;
 
-    /* caja de madera */
-    background-image:
-      radial-gradient(circle, rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.2)),
-      url("../assets/img/bg-player.webp");
-    border-radius: 18px;
     box-shadow:
       inset 0 2px 4px rgb(255 255 255 / 0.25),
       inset 0 -4px 10px rgb(0 0 0 / 0.5),
@@ -193,6 +190,37 @@ main {
     }
   }
 
+  .visualizer-display {
+    position: relative;
+    display: block;
+    flex: 2 1 0;
+    align-self: center;
+    width: auto;
+    min-width: 0;
+    height: clamp(12rem, 20vw, 18rem);
+    overflow: hidden;
+    border: 2px solid #14100a;
+    border-radius: 6px;
+    background-color: #06120c;
+    --visualizer-color: #7dffa8;
+    color: var(--visualizer-color);
+    background-image: repeating-linear-gradient(
+      0deg,
+      rgb(255 255 255 / 0.035) 0 1px,
+      transparent 1px 3px
+    );
+    box-shadow:
+      inset 0 0 0 2px #a8843a,
+      inset 0 3px 10px rgb(0 0 0 / 0.85),
+      0 2px 4px rgb(0 0 0 / 0.45);
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  }
+
   .player-container .player-controls {
     display: none;
     align-items: center;
@@ -218,14 +246,38 @@ main {
       flex: 0 0 auto;
       width: 2.75rem;
       height: 2.75rem;
-      border-radius: 50%;
+      border: 2px solid;
+      border-color: #6c8053 #00190f #00190f #6c8053;
+      border-radius: 4px;
       background-color: var(--dark-green);
       color: #ecd9a6;
       cursor: pointer;
+      box-shadow:
+        0 3px 0 #00190f,
+        inset 0 1px 0 rgb(255 255 255 / 0.2);
+      transition:
+        transform 0.08s ease,
+        box-shadow 0.08s ease,
+        background-color 0.12s ease;
 
       &:hover,
       &:focus-visible {
         background-color: var(--emerald);
+      }
+
+      &[data-state="playing"] {
+        border-color: #00190f #6c8053 #6c8053 #00190f;
+        background-color: var(--emerald);
+        box-shadow:
+          inset 2px 2px 3px rgb(0 0 0 / 0.45),
+          inset -1px -1px 1px rgb(255 255 255 / 0.2);
+        transform: translateY(2px);
+      }
+
+      &:active {
+        border-color: #00190f #6c8053 #6c8053 #00190f;
+        box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.45);
+        transform: translateY(3px);
       }
 
       .play-toggle__icon {
@@ -726,7 +778,7 @@ main {
   }
 }
 
-/* Tablet y móvil grande: todo en una columna */
+/* Tablet and large mobile adjustments. */
 @media (max-width: 980px) {
   header {
     padding-inline: 1rem;
@@ -738,12 +790,12 @@ main {
   }
 
   main {
-    padding: clamp(2rem, 6vw, 3.25rem) 1rem; /* el gutter ahora lo aporta main, no el player */
     gap: 1.25rem;
   }
 
   main .player-container {
-    width: 100%;
+    flex: 1 1 0;
+    width: auto;
     margin: 0;
   }
 
@@ -757,8 +809,26 @@ main {
   }
 }
 
-/* El zoom del audio desborda la caja del reproductor en anchos intermedios */
+/* Stack the console and fit the native audio control on narrow screens. */
 @media (max-width: 760px) {
+  main {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 1rem;
+  }
+
+  main .player-container {
+    width: 100%;
+  }
+
+  main .visualizer-display {
+    flex: 0 0 auto;
+    align-self: center;
+    width: 100%;
+    height: clamp(10rem, 40vw, 14rem);
+    max-width: none;
+  }
+
   main .player-container audio {
     height: 40px;
     zoom: 1;
@@ -810,10 +880,6 @@ main {
 /* Móvil pequeño */
 @media (max-width: 400px) {
   header {
-    padding-inline: 0.75rem;
-  }
-
-  main {
     padding-inline: 0.75rem;
   }
 

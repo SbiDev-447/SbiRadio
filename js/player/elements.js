@@ -27,6 +27,8 @@ export const audio = document.getElementById("radio-player");
 
 export const statusBoard = document.getElementById("stream-status");
 export const statusText = document.getElementById("stream-status-text");
+export const visualizerDisplay = document.getElementById("visualizer-display");
+export const visualizerCanvas = document.getElementById("audio-visualizer");
 
 export const listenerCount = document.getElementById("listener-count");
 export const listenerValue = listenerCount?.querySelector(".listeners__value");

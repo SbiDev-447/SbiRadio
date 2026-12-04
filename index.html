@@ -109,7 +109,7 @@
     </header>
     <main>
       <div class="player-container">
-        <audio id="radio-player" controls preload="none">
+        <audio id="radio-player" controls preload="none" crossorigin="anonymous">
           <source src="https://radios.yanapak.org/SbiRadio" type="audio/mpeg" />
         </audio>
 
@@ -172,6 +172,14 @@
           <span class="listeners__value">—</span>
           <span class="listeners__label">escuchando ahora</span>
         </p>
+      </div>
+      <div
+        class="visualizer-display"
+        id="visualizer-display"
+        role="img"
+        aria-label="Visualizador de audio"
+      >
+        <canvas id="audio-visualizer" aria-hidden="true"></canvas>
       </div>
     </main>
 
