@@ -57,7 +57,7 @@ let visualizerMode = "cava";
 
 const setVisualizerMode = (mode) => {
   if (
-    !["cava", "segmented", "wave"].includes(mode) ||
+    !["cava", "segmented", "wave", "echo", "matrix"].includes(mode) ||
     !visualizerDisplay
   ) {
     return;
@@ -218,35 +218,56 @@ const drawFrame = () => {
   canvasContext.shadowColor = barColor;
   canvasContext.shadowBlur = 5;
 
-  if (visualizerMode === "wave") {
+  if (visualizerMode === "wave" || visualizerMode === "echo") {
     analyser.getByteTimeDomainData(timeDomainData);
     const sampleCount = Math.min(
       timeDomainData.length,
       Math.max(2, Math.floor(width * 2)),
     );
-    canvasContext.beginPath();
+    const drawWaveTrace = (delaySamples, gain, opacity, lineWidth) => {
+      canvasContext.save();
+      canvasContext.beginPath();
+      let traceStarted = false;
 
-    for (let index = 0; index < sampleCount; index += 1) {
-      const sampleIndex = Math.floor(
-        (index / (sampleCount - 1)) * (timeDomainData.length - 1),
-      );
-      const x = (index / (sampleCount - 1)) * width;
-      const amplitude = (timeDomainData[sampleIndex] - 128) / 128;
-      const y = height * 0.5 - amplitude * height * 0.42;
+      for (let index = 0; index < sampleCount; index += 1) {
+        const sampleIndex = Math.floor(
+          (index / (sampleCount - 1)) * (timeDomainData.length - 1),
+        );
+        const delayedSampleIndex = sampleIndex - delaySamples;
+        if (delayedSampleIndex < 0) continue;
 
-      if (index === 0) {
-        canvasContext.moveTo(x, y);
-      } else {
-        canvasContext.lineTo(x, y);
+        const x = (index / (sampleCount - 1)) * width;
+        const amplitude =
+          ((timeDomainData[delayedSampleIndex] - 128) / 128) * gain;
+        const y = height * 0.5 - amplitude * height * 0.42;
+
+        if (!traceStarted) {
+          canvasContext.moveTo(x, y);
+          traceStarted = true;
+        } else {
+          canvasContext.lineTo(x, y);
+        }
       }
+
+      canvasContext.strokeStyle = barColor;
+      canvasContext.globalAlpha = opacity;
+      canvasContext.lineWidth = lineWidth;
+      canvasContext.lineCap = "round";
+      canvasContext.lineJoin = "round";
+      canvasContext.shadowColor = barColor;
+      canvasContext.shadowBlur = opacity < 1 ? 3 : 8;
+      canvasContext.stroke();
+      canvasContext.restore();
+    };
+
+    if (visualizerMode === "echo") {
+      drawWaveTrace(360, 0.42, 0.25, 1.4);
+      drawWaveTrace(180, 0.68, 0.48, 1.8);
+      drawWaveTrace(0, 1, 1, 2.2);
+    } else {
+      drawWaveTrace(0, 1, 1, 2);
     }
 
-    canvasContext.strokeStyle = barColor;
-    canvasContext.lineWidth = 2;
-    canvasContext.lineCap = "round";
-    canvasContext.lineJoin = "round";
-    canvasContext.shadowBlur = 8;
-    canvasContext.stroke();
     animationFrame = window.requestAnimationFrame(drawFrame);
     return;
   }
@@ -417,6 +438,35 @@ const drawFrame = () => {
         canvasContext.shadowColor = isPeak ? PEAK_COLOR : barColor;
         canvasContext.shadowBlur = isPeak || isActive ? 5 : 0;
         canvasContext.fillRect(x, y, barWidth, segmentHeight);
+      }
+    } else if (visualizerMode === "matrix") {
+      const activeDots = Math.round(
+        segmentedBarLevels[index] * segmentCount,
+      );
+      const dotRadius = Math.max(
+        1.25,
+        Math.min(3, barWidth * 0.2, segmentHeight * 0.38),
+      );
+      const dotStep = segmentHeight + segmentGap;
+
+      for (let dot = 0; dot < segmentCount; dot += 1) {
+        const y = height - verticalPadding - dotRadius - dot * dotStep;
+        const isActive = dot < activeDots;
+
+        canvasContext.beginPath();
+        canvasContext.arc(
+          x + barWidth / 2,
+          y,
+          dotRadius,
+          0,
+          Math.PI * 2,
+        );
+        canvasContext.fillStyle = isActive
+          ? barGradient || barColor
+          : IDLE_SEGMENT_COLOR;
+        canvasContext.shadowColor = barColor;
+        canvasContext.shadowBlur = isActive ? 4 : 0;
+        canvasContext.fill();
       }
     } else {
       const barHeight = Math.max(1.5, level * height * 0.82);
