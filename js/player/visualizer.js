@@ -122,10 +122,47 @@ const drawCircularWaveform = (timeDomainData, width, height) => {
 
     return colorStops[colorStops.length - 1][1];
   };
-  const points = [];
-  const seamAmplitude =
-    (timeDomainData[0] + timeDomainData[timeDomainData.length - 1] - 256) /
-    256;
+  const createWavePoints = (sampleOffset, radialOffset, amplitudeScale) => {
+    const amplitudes = new Float32Array(sampleCount);
+    for (let index = 0; index < sampleCount; index += 1) {
+      const sampleIndex =
+        (Math.floor((index / sampleCount) * timeDomainData.length) +
+          sampleOffset) %
+        timeDomainData.length;
+      amplitudes[index] = (timeDomainData[sampleIndex] - 128) / 128;
+    }
+
+    const seamAmplitude =
+      (amplitudes[0] + amplitudes[amplitudes.length - 1]) / 2;
+    return Array.from(amplitudes, (signalAmplitude, index) => {
+      const progress = index / sampleCount;
+      const seamBlend = Math.min(1, Math.min(progress, 1 - progress) / 0.06);
+      const amplitude =
+        seamAmplitude * (1 - seamBlend) + signalAmplitude * seamBlend;
+      const waveShape = Math.tanh(amplitude * 2.2) * amplitudeScale;
+      const angle = progress * Math.PI * 2 - Math.PI / 2;
+      const radius =
+        baseRadius + radialOffset + waveShape * radialRange;
+
+      return {
+        x: centerX + Math.cos(angle) * radius,
+        y: centerY + Math.sin(angle) * radius,
+      };
+    });
+  };
+  const points = createWavePoints(0, 0, 1);
+  const surroundingWaves = [
+    {
+      points: createWavePoints(360, -minDimension * 0.075, 0.5),
+      color: "#7dffa8",
+      opacity: 0.52,
+    },
+    {
+      points: createWavePoints(720, minDimension * 0.075, 0.5),
+      color: "#72d7ee",
+      opacity: 0.58,
+    },
+  ];
 
   canvasContext.save();
   canvasContext.strokeStyle = "#54717d";
@@ -156,22 +193,6 @@ const drawCircularWaveform = (timeDomainData, width, height) => {
     canvasContext.stroke();
   }
 
-  for (let index = 0; index < sampleCount; index += 1) {
-    const progress = index / sampleCount;
-    const sampleIndex = Math.floor(progress * timeDomainData.length);
-    const signalAmplitude = (timeDomainData[sampleIndex] - 128) / 128;
-    const seamBlend = Math.min(1, Math.min(progress, 1 - progress) / 0.06);
-    const amplitude =
-      seamAmplitude * (1 - seamBlend) + signalAmplitude * seamBlend;
-    const waveShape = Math.tanh(amplitude * 2.2);
-    const angle = progress * Math.PI * 2 - Math.PI / 2;
-    const radius = baseRadius + waveShape * radialRange;
-    points.push({
-      x: centerX + Math.cos(angle) * radius,
-      y: centerY + Math.sin(angle) * radius,
-    });
-  }
-
   canvasContext.beginPath();
   canvasContext.moveTo(points[0].x, points[0].y);
   for (let index = 1; index < points.length; index += 1) {
@@ -181,6 +202,21 @@ const drawCircularWaveform = (timeDomainData, width, height) => {
   canvasContext.fillStyle = "#27636b";
   canvasContext.globalAlpha = 0.1;
   canvasContext.fill();
+
+  for (const wave of surroundingWaves) {
+    canvasContext.beginPath();
+    canvasContext.moveTo(wave.points[0].x, wave.points[0].y);
+    for (let index = 1; index < wave.points.length; index += 1) {
+      canvasContext.lineTo(wave.points[index].x, wave.points[index].y);
+    }
+    canvasContext.closePath();
+    canvasContext.strokeStyle = wave.color;
+    canvasContext.globalAlpha = wave.opacity;
+    canvasContext.lineWidth = 1.25;
+    canvasContext.shadowColor = wave.color;
+    canvasContext.shadowBlur = 5;
+    canvasContext.stroke();
+  }
 
   canvasContext.beginPath();
   canvasContext.moveTo(points[0].x, points[0].y);
