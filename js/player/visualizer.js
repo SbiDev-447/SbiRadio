@@ -224,7 +224,13 @@ const drawFrame = () => {
       timeDomainData.length,
       Math.max(2, Math.floor(width * 2)),
     );
-    const drawWaveTrace = (delaySamples, gain, opacity, lineWidth) => {
+    const drawWaveTrace = (
+      delaySamples,
+      gain,
+      opacity,
+      lineWidth,
+      verticalOffset,
+    ) => {
       canvasContext.save();
       canvasContext.beginPath();
       let traceStarted = false;
@@ -239,7 +245,8 @@ const drawFrame = () => {
         const x = (index / (sampleCount - 1)) * width;
         const amplitude =
           ((timeDomainData[delayedSampleIndex] - 128) / 128) * gain;
-        const y = height * 0.5 - amplitude * height * 0.42;
+        const y =
+          height * 0.5 + verticalOffset - amplitude * height * 0.42;
 
         if (!traceStarted) {
           canvasContext.moveTo(x, y);
@@ -261,11 +268,11 @@ const drawFrame = () => {
     };
 
     if (visualizerMode === "echo") {
-      drawWaveTrace(360, 0.42, 0.25, 1.4);
-      drawWaveTrace(180, 0.68, 0.48, 1.8);
-      drawWaveTrace(0, 1, 1, 2.2);
+      drawWaveTrace(520, 0.55, 0.42, 1.6, height * 0.2);
+      drawWaveTrace(260, 0.78, 0.65, 1.8, height * 0.1);
+      drawWaveTrace(0, 1, 1, 2.2, 0);
     } else {
-      drawWaveTrace(0, 1, 1, 2);
+      drawWaveTrace(0, 1, 1, 2, 0);
     }
 
     animationFrame = window.requestAnimationFrame(drawFrame);
@@ -439,15 +446,40 @@ const drawFrame = () => {
         canvasContext.shadowBlur = isPeak || isActive ? 5 : 0;
         canvasContext.fillRect(x, y, barWidth, segmentHeight);
       }
-    } else if (visualizerMode === "matrix") {
-      const activeDots = Math.round(
-        segmentedBarLevels[index] * segmentCount,
-      );
-      const dotRadius = Math.max(
-        1.25,
-        Math.min(3, barWidth * 0.2, segmentHeight * 0.38),
-      );
-      const dotStep = segmentHeight + segmentGap;
+    } else if (visualizerMode !== "matrix") {
+      const barHeight = Math.max(1.5, level * height * 0.82);
+      canvasContext.fillStyle = barGradient || barColor;
+      canvasContext.shadowColor = barColor;
+      canvasContext.shadowBlur = 5;
+      canvasContext.fillRect(x, height - barHeight - 2, barWidth, barHeight);
+    }
+  }
+
+  if (visualizerMode === "matrix") {
+    const matrixColumnCount = isMobile ? 18 : 32;
+    const matrixGap = Math.min(
+      4,
+      Math.max(1.5, width / (matrixColumnCount * 7)),
+    );
+    const matrixColumnWidth =
+      (width - matrixGap * (matrixColumnCount + 1)) / matrixColumnCount;
+    const dotRadius = Math.max(
+      1.25,
+      Math.min(3, matrixColumnWidth * 0.2, segmentHeight * 0.38),
+    );
+    const dotStep = segmentHeight + segmentGap;
+
+    for (let column = 0; column < matrixColumnCount; column += 1) {
+      const bandPosition =
+        (column / (matrixColumnCount - 1)) * (barCount - 1);
+      const lowerBand = Math.floor(bandPosition);
+      const upperBand = Math.min(barCount - 1, lowerBand + 1);
+      const blend = bandPosition - lowerBand;
+      const level =
+        segmentedBarLevels[lowerBand] * (1 - blend) +
+        segmentedBarLevels[upperBand] * blend;
+      const activeDots = Math.round(level * segmentCount);
+      const x = matrixGap + column * (matrixColumnWidth + matrixGap);
 
       for (let dot = 0; dot < segmentCount; dot += 1) {
         const y = height - verticalPadding - dotRadius - dot * dotStep;
@@ -455,7 +487,7 @@ const drawFrame = () => {
 
         canvasContext.beginPath();
         canvasContext.arc(
-          x + barWidth / 2,
+          x + matrixColumnWidth / 2,
           y,
           dotRadius,
           0,
@@ -468,12 +500,6 @@ const drawFrame = () => {
         canvasContext.shadowBlur = isActive ? 4 : 0;
         canvasContext.fill();
       }
-    } else {
-      const barHeight = Math.max(1.5, level * height * 0.82);
-      canvasContext.fillStyle = barGradient || barColor;
-      canvasContext.shadowColor = barColor;
-      canvasContext.shadowBlur = 5;
-      canvasContext.fillRect(x, height - barHeight - 2, barWidth, barHeight);
     }
   }
 
