@@ -6,6 +6,8 @@
   (incógnito, file://) se usan los defaults del navegador.
 */
 
+'use strict';
+
 import { audio } from "./elements.js";
 
 const STORAGE_KEY = "sbiradio:audio";

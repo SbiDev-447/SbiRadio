@@ -9,6 +9,8 @@
   oculta: nunca inventamos un cero.
 */
 
+'use strict';
+
 import { audio, listenerCount, listenerValue } from "./player/elements.js";
 
 const STATS_URL = "https://radios.yanapak.org/status-json.xsl";

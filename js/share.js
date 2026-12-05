@@ -6,6 +6,8 @@
   queda oculto y la sección sigue funcionando con los enlaces normales.
 */
 
+'use strict';
+
 import { shareButton, shareStatus } from "./player/elements.js";
 
 export const initShare = () => {

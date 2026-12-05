@@ -16,6 +16,8 @@
   along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
+'use strict';
+
 /*
   Referencias al DOM de la página. Cada módulo consulta aquí lo que
   necesita y se protege por su cuenta: en el HTML hay piezas opcionales

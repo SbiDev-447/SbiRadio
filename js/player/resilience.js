@@ -7,6 +7,8 @@
   fallando dejamos el hint para que el usuario vuelva a disparar.
 */
 
+'use strict';
+
 import { audio, statusText } from "./elements.js";
 import {
   LIVE_TEXT,

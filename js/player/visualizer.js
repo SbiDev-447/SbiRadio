@@ -2,6 +2,8 @@
   SbiRadio - Tu Emisora · audio spectrum display.
 */
 
+'use strict';
+
 import {
   audio,
   visualizerCanvas,

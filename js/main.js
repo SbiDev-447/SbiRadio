@@ -16,6 +16,8 @@
   along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
+'use strict';
+
 /*
   Punto de entrada del sitio. Cada pieza del reproductor vive en su
   propio módulo y aquí solo se decide el orden de arranque.

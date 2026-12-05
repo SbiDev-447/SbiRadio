@@ -2,6 +2,8 @@
   SbiRadio - Tu Emisora · Media Session (identidad en pantalla bloqueada).
 */
 
+'use strict';
+
 import { audio } from "./elements.js";
 import {
   attempt,

@@ -6,6 +6,8 @@
   no se anima y el CSS cae a puntos suspensivos.
 */
 
+'use strict';
+
 import { statusBoard, statusText } from "./elements.js";
 
 export const LIVE_TEXT = "EN VIVO";

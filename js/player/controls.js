@@ -5,6 +5,8 @@
   como fallback; con JS se oculta y se muestra la placa custom.
 */
 
+'use strict';
+
 import {
   audio,
   controls,
