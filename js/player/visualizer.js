@@ -421,7 +421,12 @@ const drawFrame = () => {
         canvasContext.fillRect(x, y, barWidth, segmentHeight);
       }
     } else if (visualizerMode === "liquid") {
-      const barHeight = Math.max(1.5, level * height * 0.82);
+      const liquidMotion =
+        (Math.sin(now * 0.0018 + index * 0.55) * 0.055 +
+          Math.sin(now * 0.0011 - index * 0.32) * 0.035) *
+        (0.35 + level);
+      const liquidLevel = Math.min(1, Math.max(0, level + liquidMotion));
+      const barHeight = Math.max(1.5, liquidLevel * height * 0.9);
       liquidPoints.push({
         x: x + barWidth / 2,
         y: height - barHeight - 2,
@@ -436,6 +441,30 @@ const drawFrame = () => {
   }
 
   if (visualizerMode === "liquid" && liquidPoints.length > 1) {
+    const firstPoint = liquidPoints[0];
+    const secondPoint = liquidPoints[1];
+    const lastIndex = liquidPoints.length - 1;
+    const lastPoint = liquidPoints[lastIndex];
+    const previousPoint = liquidPoints[lastIndex - 1];
+    const leftSlope =
+      (secondPoint.y - firstPoint.y) / (secondPoint.x - firstPoint.x);
+    const rightSlope =
+      (lastPoint.y - previousPoint.y) / (lastPoint.x - previousPoint.x);
+    liquidPoints.unshift({
+      x: 0,
+      y: Math.max(
+        2,
+        Math.min(height - 2, firstPoint.y - leftSlope * firstPoint.x),
+      ),
+    });
+    liquidPoints.push({
+      x: width,
+      y: Math.max(
+        2,
+        Math.min(height - 2, lastPoint.y + rightSlope * (width - lastPoint.x)),
+      ),
+    });
+
     const traceLiquidSurface = (closeToBase) => {
       const firstPoint = liquidPoints[0];
       if (closeToBase) {
