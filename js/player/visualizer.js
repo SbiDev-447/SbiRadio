@@ -57,7 +57,7 @@ let visualizerMode = "cava";
 
 const setVisualizerMode = (mode) => {
   if (
-    !["cava", "segmented", "wave", "echo", "matrix"].includes(mode) ||
+    !["cava", "segmented", "wave", "matrix"].includes(mode) ||
     !visualizerDisplay
   ) {
     return;
@@ -218,63 +218,35 @@ const drawFrame = () => {
   canvasContext.shadowColor = barColor;
   canvasContext.shadowBlur = 5;
 
-  if (visualizerMode === "wave" || visualizerMode === "echo") {
+  if (visualizerMode === "wave") {
     analyser.getByteTimeDomainData(timeDomainData);
     const sampleCount = Math.min(
       timeDomainData.length,
       Math.max(2, Math.floor(width * 2)),
     );
-    const drawWaveTrace = (
-      delaySamples,
-      gain,
-      opacity,
-      lineWidth,
-      verticalOffset,
-    ) => {
-      canvasContext.save();
-      canvasContext.beginPath();
-      let traceStarted = false;
 
-      for (let index = 0; index < sampleCount; index += 1) {
-        const sampleIndex = Math.floor(
-          (index / (sampleCount - 1)) * (timeDomainData.length - 1),
-        );
-        const delayedSampleIndex = sampleIndex - delaySamples;
-        if (delayedSampleIndex < 0) continue;
+    canvasContext.beginPath();
+    for (let index = 0; index < sampleCount; index += 1) {
+      const sampleIndex = Math.floor(
+        (index / (sampleCount - 1)) * (timeDomainData.length - 1),
+      );
+      const x = (index / (sampleCount - 1)) * width;
+      const amplitude = (timeDomainData[sampleIndex] - 128) / 128;
+      const y = height * 0.5 - amplitude * height * 0.42;
 
-        const x = (index / (sampleCount - 1)) * width;
-        const amplitude =
-          ((timeDomainData[delayedSampleIndex] - 128) / 128) * gain;
-        const y =
-          height * 0.5 + verticalOffset - amplitude * height * 0.42;
-
-        if (!traceStarted) {
-          canvasContext.moveTo(x, y);
-          traceStarted = true;
-        } else {
-          canvasContext.lineTo(x, y);
-        }
+      if (index === 0) {
+        canvasContext.moveTo(x, y);
+      } else {
+        canvasContext.lineTo(x, y);
       }
-
-      canvasContext.strokeStyle = barColor;
-      canvasContext.globalAlpha = opacity;
-      canvasContext.lineWidth = lineWidth;
-      canvasContext.lineCap = "round";
-      canvasContext.lineJoin = "round";
-      canvasContext.shadowColor = barColor;
-      canvasContext.shadowBlur = opacity < 1 ? 3 : 8;
-      canvasContext.stroke();
-      canvasContext.restore();
-    };
-
-    if (visualizerMode === "echo") {
-      drawWaveTrace(520, 0.55, 0.42, 1.6, height * 0.2);
-      drawWaveTrace(260, 0.78, 0.65, 1.8, height * 0.1);
-      drawWaveTrace(0, 1, 1, 2.2, 0);
-    } else {
-      drawWaveTrace(0, 1, 1, 2, 0);
     }
 
+    canvasContext.strokeStyle = barColor;
+    canvasContext.lineWidth = 2;
+    canvasContext.lineCap = "round";
+    canvasContext.lineJoin = "round";
+    canvasContext.shadowBlur = 8;
+    canvasContext.stroke();
     animationFrame = window.requestAnimationFrame(drawFrame);
     return;
   }
