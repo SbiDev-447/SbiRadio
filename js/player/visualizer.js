@@ -93,14 +93,14 @@ const updateBarGradient = (height) => {
   gradientHeight = height;
 };
 
-const drawCircularSpectrum = (levels, width, height) => {
+const drawCircularWaveform = (timeDomainData, width, height) => {
   const centerX = width / 2;
   const centerY = height / 2;
   const minDimension = Math.min(width, height);
-  const baseRadius = minDimension * 0.22;
-  const radialRange = minDimension * 0.19;
+  const baseRadius = minDimension * 0.3;
+  const radialRange = minDimension * 0.14;
   const gridRadius = minDimension * 0.46;
-  const sampleCount = Math.max(72, Math.min(160, levels.length * 8));
+  const sampleCount = Math.min(160, timeDomainData.length);
   const colorStops = [
     [0, 195],
     [0.23, 185],
@@ -123,6 +123,9 @@ const drawCircularSpectrum = (levels, width, height) => {
     return colorStops[colorStops.length - 1][1];
   };
   const points = [];
+  const seamAmplitude =
+    (timeDomainData[0] + timeDomainData[timeDomainData.length - 1] - 256) /
+    256;
 
   canvasContext.save();
   canvasContext.strokeStyle = "#54717d";
@@ -155,14 +158,14 @@ const drawCircularSpectrum = (levels, width, height) => {
 
   for (let index = 0; index < sampleCount; index += 1) {
     const progress = index / sampleCount;
-    const bandPosition = progress * levels.length;
-    const lowerBand = Math.floor(bandPosition) % levels.length;
-    const upperBand = (lowerBand + 1) % levels.length;
-    const blend = bandPosition - Math.floor(bandPosition);
-    const level =
-      levels[lowerBand] * (1 - blend) + levels[upperBand] * blend;
+    const sampleIndex = Math.floor(progress * timeDomainData.length);
+    const signalAmplitude = (timeDomainData[sampleIndex] - 128) / 128;
+    const seamBlend = Math.min(1, Math.min(progress, 1 - progress) / 0.06);
+    const amplitude =
+      seamAmplitude * (1 - seamBlend) + signalAmplitude * seamBlend;
+    const waveShape = Math.tanh(amplitude * 2.2);
     const angle = progress * Math.PI * 2 - Math.PI / 2;
-    const radius = baseRadius + level * radialRange;
+    const radius = baseRadius + waveShape * radialRange;
     points.push({
       x: centerX + Math.cos(angle) * radius,
       y: centerY + Math.sin(angle) * radius,
@@ -345,8 +348,14 @@ const drawFrame = () => {
   canvasContext.shadowColor = barColor;
   canvasContext.shadowBlur = 5;
 
-  if (visualizerMode === "wave") {
+  if (visualizerMode === "wave" || visualizerMode === "circular") {
     analyser.getByteTimeDomainData(timeDomainData);
+    if (visualizerMode === "circular") {
+      drawCircularWaveform(timeDomainData, width, height);
+      animationFrame = window.requestAnimationFrame(drawFrame);
+      return;
+    }
+
     const sampleCount = Math.min(
       timeDomainData.length,
       Math.max(2, Math.floor(width * 2)),
@@ -418,8 +427,6 @@ const drawFrame = () => {
   const actualUpperCutoff = highestBin * binFrequency;
   const logRange = Math.log(actualUpperCutoff / lowerCutoff);
   let maxBandMagnitude = 0;
-  const circularLevels = visualizerMode === "circular" ? [] : null;
-
   for (let index = 0; index < barCount; index += 1) {
     const lowerFrequency =
       lowerCutoff * Math.exp((index / barCount) * logRange);
@@ -546,8 +553,6 @@ const drawFrame = () => {
         canvasContext.shadowBlur = isPeak || isActive ? 5 : 0;
         canvasContext.fillRect(x, y, barWidth, segmentHeight);
       }
-    } else if (visualizerMode === "circular") {
-      circularLevels.push(level);
     } else if (visualizerMode !== "matrix") {
       const barHeight = Math.max(1.5, level * height * 0.82);
       canvasContext.fillStyle = barGradient || barColor;
@@ -603,10 +608,6 @@ const drawFrame = () => {
         canvasContext.fill();
       }
     }
-  }
-
-  if (visualizerMode === "circular" && circularLevels.length > 0) {
-    drawCircularSpectrum(circularLevels, width, height);
   }
 
   animationFrame = window.requestAnimationFrame(drawFrame);
