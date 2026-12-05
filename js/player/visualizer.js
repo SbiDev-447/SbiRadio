@@ -34,6 +34,7 @@ const MAX_SENSITIVITY = 1000;
 let audioContext;
 let analyser;
 let frequencyData;
+let timeDomainData;
 let bandMagnitudes;
 let barLevels;
 let barPeaks;
@@ -55,7 +56,19 @@ let lastFrameTime = 0;
 let visualizerMode = "cava";
 
 const setVisualizerMode = (mode) => {
-  if (!["cava", "segmented"].includes(mode) || !visualizerDisplay) return;
+  if (!["cava", "segmented", "wave"].includes(mode) || !visualizerDisplay) {
+    return;
+  }
+
+  if (mode !== visualizerMode) {
+    barLevels?.fill(0);
+    barPeaks?.fill(0);
+    barFalls?.fill(0);
+    previousFrameLevels?.fill(0);
+    segmentedBarLevels?.fill(0);
+    segmentedPeakLevels?.fill(0);
+    segmentedPeakTimers?.fill(0);
+  }
 
   visualizerMode = mode;
   visualizerDisplay.dataset.mode = mode;
@@ -121,6 +134,7 @@ const createAudioGraph = () => {
     audioContext = context;
     analyser = nextAnalyser;
     frequencyData = new Float32Array(analyser.frequencyBinCount);
+    timeDomainData = new Uint8Array(analyser.fftSize);
     bandMagnitudes = new Float32Array(BAR_COUNT);
     barLevels = new Float32Array(BAR_COUNT);
     barPeaks = new Float32Array(BAR_COUNT);
@@ -195,12 +209,46 @@ const drawFrame = () => {
   const gravityMod =
     frameRateMod ** 2.5 * 2 / NOISE_REDUCTION;
 
-  analyser.getFloatFrequencyData(frequencyData);
   canvasContext.clearRect(0, 0, width, height);
   updateBarGradient(height);
   canvasContext.fillStyle = barGradient || barColor;
   canvasContext.shadowColor = barColor;
   canvasContext.shadowBlur = 5;
+
+  if (visualizerMode === "wave") {
+    analyser.getByteTimeDomainData(timeDomainData);
+    const sampleCount = Math.min(
+      timeDomainData.length,
+      Math.max(2, Math.floor(width * 2)),
+    );
+    canvasContext.beginPath();
+
+    for (let index = 0; index < sampleCount; index += 1) {
+      const sampleIndex = Math.floor(
+        (index / (sampleCount - 1)) * (timeDomainData.length - 1),
+      );
+      const x = (index / (sampleCount - 1)) * width;
+      const amplitude = (timeDomainData[sampleIndex] - 128) / 128;
+      const y = height * 0.5 - amplitude * height * 0.42;
+
+      if (index === 0) {
+        canvasContext.moveTo(x, y);
+      } else {
+        canvasContext.lineTo(x, y);
+      }
+    }
+
+    canvasContext.strokeStyle = barColor;
+    canvasContext.lineWidth = 2;
+    canvasContext.lineCap = "round";
+    canvasContext.lineJoin = "round";
+    canvasContext.shadowBlur = 8;
+    canvasContext.stroke();
+    animationFrame = window.requestAnimationFrame(drawFrame);
+    return;
+  }
+
+  analyser.getFloatFrequencyData(frequencyData);
 
   const isMobile = window.matchMedia?.("(max-width: 760px)")?.matches ?? false;
   const barCount = isMobile ? MOBILE_BAR_COUNT : BAR_COUNT;
