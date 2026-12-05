@@ -57,7 +57,7 @@ let visualizerMode = "cava";
 
 const setVisualizerMode = (mode) => {
   if (
-    !["cava", "segmented", "wave", "matrix"].includes(mode) ||
+    !["cava", "segmented", "wave", "matrix", "circular"].includes(mode) ||
     !visualizerDisplay
   ) {
     return;
@@ -91,6 +91,63 @@ const updateBarGradient = (height) => {
   barGradient.addColorStop(0.55, barColor);
   barGradient.addColorStop(1, "#e0ffe8");
   gradientHeight = height;
+};
+
+const drawCircularSpectrum = (levels, width, height, isMobile) => {
+  const spokeCount = isMobile ? 28 : 40;
+  const centerX = width / 2;
+  const centerY = height / 2;
+  const minDimension = Math.min(width, height);
+  const innerRadius = minDimension * 0.19;
+  const maxBarLength = minDimension * 0.25;
+  const spokeWidth = Math.max(
+    2,
+    Math.min(6, (2 * Math.PI * innerRadius * 0.45) / spokeCount),
+  );
+
+  canvasContext.save();
+  canvasContext.beginPath();
+  canvasContext.arc(centerX, centerY, innerRadius - 4, 0, Math.PI * 2);
+  canvasContext.strokeStyle = IDLE_SEGMENT_COLOR;
+  canvasContext.lineWidth = 1;
+  canvasContext.shadowBlur = 0;
+  canvasContext.stroke();
+
+  for (let spoke = 0; spoke < spokeCount; spoke += 1) {
+    const bandPosition = (spoke / spokeCount) * levels.length;
+    const lowerBand = Math.floor(bandPosition) % levels.length;
+    const upperBand = (lowerBand + 1) % levels.length;
+    const blend = bandPosition - Math.floor(bandPosition);
+    const level =
+      levels[lowerBand] * (1 - blend) + levels[upperBand] * blend;
+    const angle = (spoke / spokeCount) * Math.PI * 2 - Math.PI / 2;
+    const barLength = Math.max(2, level * maxBarLength);
+    const innerX = centerX + Math.cos(angle) * innerRadius;
+    const innerY = centerY + Math.sin(angle) * innerRadius;
+    const outerX = centerX + Math.cos(angle) * (innerRadius + barLength);
+    const outerY = centerY + Math.sin(angle) * (innerRadius + barLength);
+
+    canvasContext.beginPath();
+    canvasContext.moveTo(innerX, innerY);
+    canvasContext.lineTo(outerX, outerY);
+    canvasContext.strokeStyle = barGradient || barColor;
+    canvasContext.lineWidth = spokeWidth;
+    canvasContext.lineCap = "round";
+    canvasContext.shadowColor = barColor;
+    canvasContext.shadowBlur = level > 0.02 ? 6 : 0;
+    canvasContext.stroke();
+  }
+
+  canvasContext.beginPath();
+  canvasContext.arc(centerX, centerY, innerRadius * 0.62, 0, Math.PI * 2);
+  canvasContext.fillStyle = "#06120c";
+  canvasContext.fill();
+  canvasContext.strokeStyle = barColor;
+  canvasContext.globalAlpha = 0.65;
+  canvasContext.lineWidth = 1.5;
+  canvasContext.shadowBlur = 4;
+  canvasContext.stroke();
+  canvasContext.restore();
 };
 
 const resizeCanvas = () => {
@@ -291,6 +348,7 @@ const drawFrame = () => {
   const actualUpperCutoff = highestBin * binFrequency;
   const logRange = Math.log(actualUpperCutoff / lowerCutoff);
   let maxBandMagnitude = 0;
+  const circularLevels = visualizerMode === "circular" ? [] : null;
 
   for (let index = 0; index < barCount; index += 1) {
     const lowerFrequency =
@@ -418,6 +476,8 @@ const drawFrame = () => {
         canvasContext.shadowBlur = isPeak || isActive ? 5 : 0;
         canvasContext.fillRect(x, y, barWidth, segmentHeight);
       }
+    } else if (visualizerMode === "circular") {
+      circularLevels.push(level);
     } else if (visualizerMode !== "matrix") {
       const barHeight = Math.max(1.5, level * height * 0.82);
       canvasContext.fillStyle = barGradient || barColor;
@@ -473,6 +533,10 @@ const drawFrame = () => {
         canvasContext.fill();
       }
     }
+  }
+
+  if (visualizerMode === "circular" && circularLevels.length > 0) {
+    drawCircularSpectrum(circularLevels, width, height, isMobile);
   }
 
   animationFrame = window.requestAnimationFrame(drawFrame);
