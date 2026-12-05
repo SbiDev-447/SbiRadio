@@ -8,11 +8,17 @@ const BAR_COUNT = 20;
 const ATTACK_SMOOTHING = 0.28;
 const RELEASE_SMOOTHING = 0.1;
 const MAX_VISUAL_FREQUENCY = 8000;
+const PEAK_HOLD_FRAMES = 12;
+const PEAK_FALL_RATE = 0.012;
+const IDLE_SEGMENT_COLOR = "#173b2b";
+const PEAK_COLOR = "#e0b84c";
 
 let audioContext;
 let analyser;
 let frequencyData;
 let barLevels;
+let peakLevels;
+let peakTimers;
 let canvasContext;
 let animationFrame = 0;
 let barColor = "#7dffa8";
@@ -73,6 +79,8 @@ const createAudioGraph = () => {
     analyser = nextAnalyser;
     frequencyData = new Uint8Array(analyser.frequencyBinCount);
     barLevels = new Float32Array(BAR_COUNT);
+    peakLevels = new Float32Array(BAR_COUNT);
+    peakTimers = new Uint8Array(BAR_COUNT);
     return true;
   } catch {
     if (source && context) {
@@ -98,6 +106,8 @@ const stopVisualizer = () => {
   }
 
   barLevels?.fill(0);
+  peakLevels?.fill(0);
+  peakTimers?.fill(0);
   if (!canvasContext || !visualizerCanvas) return;
 
   canvasContext.setTransform(1, 0, 0, 1, 0, 0);
@@ -130,8 +140,8 @@ const drawFrame = () => {
   canvasContext.shadowColor = barColor;
   canvasContext.shadowBlur = 5;
 
-  const gap = 2;
-  const barWidth = (width - gap * (BAR_COUNT + 1)) / BAR_COUNT;
+  const barGap = Math.min(5, Math.max(2, width / (BAR_COUNT * 6)));
+  const barWidth = (width - barGap * (BAR_COUNT + 1)) / BAR_COUNT;
   const usableBins = Math.max(1, Math.floor(frequencyData.length * 0.85));
   const binFrequency = audioContext.sampleRate / analyser.fftSize;
   const maxBin = Math.max(
@@ -142,20 +152,28 @@ const drawFrame = () => {
     ),
   );
   const maxLogBin = Math.log(maxBin);
-  const bandCount = BAR_COUNT / 2;
+  const bandCount = BAR_COUNT;
+  const segmentGap = 2;
+  const segmentHeight = Math.max(3, Math.min(8, height / 30));
+  const verticalPadding = 8;
+  const segmentCount = Math.max(
+    1,
+    Math.floor(
+      (height - verticalPadding * 2 + segmentGap) /
+        (segmentHeight + segmentGap),
+    ),
+  );
 
   for (let index = 0; index < BAR_COUNT; index += 1) {
-    const distanceFromCenter = Math.abs(index - (BAR_COUNT - 1) / 2);
-    const pairIndex = Math.floor(distanceFromCenter);
     const firstBin = Math.max(
       1,
-      Math.floor(Math.exp((pairIndex / bandCount) * maxLogBin)),
+      Math.floor(Math.exp((index / bandCount) * maxLogBin)),
     );
     const lastBin = Math.max(
       firstBin,
       Math.min(
         maxBin,
-        Math.ceil(Math.exp(((pairIndex + 1) / bandCount) * maxLogBin)),
+        Math.ceil(Math.exp(((index + 1) / bandCount) * maxLogBin)),
       ),
     );
     let targetLevel = 0;
@@ -169,9 +187,43 @@ const drawFrame = () => {
         : RELEASE_SMOOTHING;
     barLevels[index] += (targetLevel - barLevels[index]) * smoothing;
     const level = barLevels[index];
-    const barHeight = Math.max(1.5, level * height * 0.82);
-    const x = gap + index * (barWidth + gap);
-    canvasContext.fillRect(x, height - barHeight - 2, barWidth, barHeight);
+    if (level >= peakLevels[index]) {
+      peakLevels[index] = level;
+      peakTimers[index] = PEAK_HOLD_FRAMES;
+    } else if (peakTimers[index] > 0) {
+      peakTimers[index] -= 1;
+    } else {
+      peakLevels[index] = Math.max(
+        level,
+        peakLevels[index] - PEAK_FALL_RATE,
+      );
+    }
+
+    const activeSegments = Math.round(level * segmentCount);
+    const peakSegment = Math.min(
+      segmentCount - 1,
+      Math.floor(peakLevels[index] * segmentCount),
+    );
+    const x = barGap + index * (barWidth + barGap);
+
+    for (let segment = 0; segment < segmentCount; segment += 1) {
+      const y =
+        height -
+        verticalPadding -
+        segmentHeight -
+        segment * (segmentHeight + segmentGap);
+      const isPeak = peakLevels[index] > 0.02 && segment === peakSegment;
+      const isActive = segment < activeSegments;
+
+      canvasContext.fillStyle = isPeak
+        ? PEAK_COLOR
+        : isActive
+          ? barGradient || barColor
+          : IDLE_SEGMENT_COLOR;
+      canvasContext.shadowColor = isPeak ? PEAK_COLOR : barColor;
+      canvasContext.shadowBlur = isPeak || isActive ? 5 : 0;
+      canvasContext.fillRect(x, y, barWidth, segmentHeight);
+    }
   }
 
   animationFrame = window.requestAnimationFrame(drawFrame);

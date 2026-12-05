@@ -17,58 +17,42 @@
   along with this program.  If not, see <https://www.gnu.org/licenses/>.
 -->
 <html lang="es">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>SbiRadio — Radio comunitaria en vivo</title>
-    <meta
-      name="description"
-      content="SbiRadio es una emisora comunitaria y un reproductor web minimalista. Escucha música tranquila sin cuentas, sin anuncios y sin distracciones."
-    />
-    <meta name="author" content="SbiDev" />
-    <meta name="robots" content="index, follow" />
-    <meta name="theme-color" content="#012d22" />
-    <link rel="canonical" href="https://sbidev-447.github.io/SbiRadio/" />
-    <link
-      rel="sitemap"
-      type="application/xml"
-      title="Sitemap"
-      href="https://sbidev-447.github.io/SbiRadio/sitemap.xml"
-    />
 
-    <!-- Open Graph: vista previa al compartir el enlace -->
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="SbiRadio" />
-    <meta property="og:locale" content="es_ES" />
-    <meta property="og:url" content="https://sbidev-447.github.io/SbiRadio/" />
-    <meta property="og:title" content="SbiRadio — Radio comunitaria en vivo" />
-    <meta
-      property="og:description"
-      content="Emisora comunitaria y reproductor web minimalista. Música tranquila sin cuentas, sin anuncios y sin distracciones."
-    />
-    <meta
-      property="og:image"
-      content="https://sbidev-447.github.io/SbiRadio/banner.webp"
-    />
-    <meta property="og:image:width" content="1792" />
-    <meta property="og:image:height" content="592" />
-    <meta property="og:image:alt" content="Banner de SbiRadio" />
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SbiRadio — Radio comunitaria en vivo</title>
+  <meta name="description"
+    content="SbiRadio es una emisora comunitaria y un reproductor web minimalista. Escucha música tranquila sin cuentas, sin anuncios y sin distracciones." />
+  <meta name="author" content="SbiDev" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#012d22" />
+  <link rel="canonical" href="https://sbidev-447.github.io/SbiRadio/" />
+  <link rel="sitemap" type="application/xml" title="Sitemap" href="https://sbidev-447.github.io/SbiRadio/sitemap.xml" />
 
-    <!-- Twitter Card -->
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="SbiRadio — Radio comunitaria en vivo" />
-    <meta
-      name="twitter:description"
-      content="Emisora comunitaria y reproductor web minimalista. Música tranquila sin cuentas, sin anuncios y sin distracciones."
-    />
-    <meta
-      name="twitter:image"
-      content="https://sbidev-447.github.io/SbiRadio/banner.webp"
-    />
-    <meta name="twitter:image:alt" content="Banner de SbiRadio" />
+  <!-- Open Graph: vista previa al compartir el enlace -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="SbiRadio" />
+  <meta property="og:locale" content="es_ES" />
+  <meta property="og:url" content="https://sbidev-447.github.io/SbiRadio/" />
+  <meta property="og:title" content="SbiRadio — Radio comunitaria en vivo" />
+  <meta property="og:description"
+    content="Emisora comunitaria y reproductor web minimalista. Música tranquila sin cuentas, sin anuncios y sin distracciones." />
+  <meta property="og:image" content="https://sbidev-447.github.io/SbiRadio/banner.webp" />
+  <meta property="og:image:width" content="1792" />
+  <meta property="og:image:height" content="592" />
+  <meta property="og:image:alt" content="Banner de SbiRadio" />
 
-    <!-- Datos estructurados para buscadores -->
-    <script type="application/ld+json">
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="SbiRadio — Radio comunitaria en vivo" />
+  <meta name="twitter:description"
+    content="Emisora comunitaria y reproductor web minimalista. Música tranquila sin cuentas, sin anuncios y sin distracciones." />
+  <meta name="twitter:image" content="https://sbidev-447.github.io/SbiRadio/banner.webp" />
+  <meta name="twitter:image:alt" content="Banner de SbiRadio" />
+
+  <!-- Datos estructurados para buscadores -->
+  <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@graph": [
@@ -95,166 +79,119 @@
       }
     </script>
 
-    <link rel="icon" type="image/x-icon" href="./assets/img/favicon.ico" />
-    <link href="css/global.css" rel="stylesheet" />
-    <script type="module" src="./js/main.js"></script>
-  </head>
-  <body>
-    <header>
-      <h1>SbiRadio - Tu Emisora</h1>
-      <span class="subtitle">
-        ~Un programa lleno de nostalgia, confort y buena música. Disfruta de una
-        playlist variada!
-      </span>
-    </header>
-    <main>
-      <div class="player-container">
-        <audio id="radio-player" controls preload="none" crossorigin="anonymous">
-          <source src="https://radios.yanapak.org/SbiRadio" type="audio/mpeg" />
-        </audio>
+  <link rel="icon" type="image/x-icon" href="./assets/img/favicon.ico" />
+  <link href="css/global.css" rel="stylesheet" />
+  <script type="module" src="./js/main.js"></script>
+</head>
 
-        <!-- Controles propios: JS oculta el reproductor nativo y muestra esta placa.
+<body>
+  <header>
+    <h1>SbiRadio - Tu Emisora</h1>
+    <span class="subtitle">
+      ~Un programa lleno de nostalgia, confort y buena música. Disfruta de una
+      playlist variada!
+    </span>
+  </header>
+  <main>
+    <div class="visualizer-display" id="visualizer-display" role="img" aria-label="Visualizador de audio">
+      <canvas id="audio-visualizer" aria-hidden="true"></canvas>
+    </div>
+    <div class="player-container">
+      <audio id="radio-player" controls preload="none" crossorigin="anonymous">
+        <source src="https://radios.yanapak.org/SbiRadio" type="audio/mpeg" />
+      </audio>
+
+      <!-- Controles propios: JS oculta el reproductor nativo y muestra esta placa.
              Sin JS, los controles nativos quedan como fallback funcional. -->
-        <div class="player-controls" id="player-controls" hidden>
-          <button
-            type="button"
-            class="play-toggle"
-            id="play-toggle"
-            data-state="paused"
-            aria-label="Reproducir"
-          >
-            <span class="play-toggle__icon" aria-hidden="true"></span>
-          </button>
-          <div class="volume-control">
-            <label class="volume-label" for="volume">VOL</label>
-            <input
-              id="volume"
-              class="volume"
-              type="range"
-              min="0"
-              max="1"
-              step="0.01"
-              value="0.8"
-              aria-label="Volumen"
-            />
-          </div>
-          <button
-            type="button"
-            class="mute-toggle"
-            id="mute-toggle"
-            data-state="on"
-            aria-label="Silenciar"
-          >
-            <svg
-              class="mute-toggle__icon"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <path d="M4 9v6h4l5 4V5L8 9H4z" />
-              <path class="mute-toggle__wave" d="M16 9a4 4 0 0 1 0 6" />
-              <path
-                class="mute-toggle__wave"
-                d="M18.5 6.5a8.5 8.5 0 0 1 0 11"
-              />
-              <line class="mute-toggle__slash" x1="5" y1="19" x2="19" y2="5" />
-            </svg>
-          </button>
+      <div class="player-controls" id="player-controls" hidden>
+        <button type="button" class="play-toggle" id="play-toggle" data-state="paused" aria-label="Reproducir">
+          <span class="play-toggle__icon" aria-hidden="true"></span>
+        </button>
+        <div class="volume-control">
+          <label class="volume-label" for="volume">VOL</label>
+          <input id="volume" class="volume" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="Volumen" />
         </div>
-
-        <!-- display fijo tipo radio de auto: siempre visible, muestra STANDBY en reposo -->
-        <p class="stream-status" id="stream-status" role="status">
-          <span class="stream-status__text" id="stream-status-text"></span>
-        </p>
-
-        <!-- Oyentes del stream (Icecast). Reserva su espacio aunque no haya datos. -->
-        <p class="listeners" id="listener-count">
-          <span class="listeners__value">—</span>
-          <span class="listeners__label">escuchando ahora</span>
-        </p>
+        <button type="button" class="mute-toggle" id="mute-toggle" data-state="on" aria-label="Silenciar">
+          <svg class="mute-toggle__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M4 9v6h4l5 4V5L8 9H4z" />
+            <path class="mute-toggle__wave" d="M16 9a4 4 0 0 1 0 6" />
+            <path class="mute-toggle__wave" d="M18.5 6.5a8.5 8.5 0 0 1 0 11" />
+            <line class="mute-toggle__slash" x1="5" y1="19" x2="19" y2="5" />
+          </svg>
+        </button>
       </div>
-      <div
-        class="visualizer-display"
-        id="visualizer-display"
-        role="img"
-        aria-label="Visualizador de audio"
-      >
-        <canvas id="audio-visualizer" aria-hidden="true"></canvas>
-      </div>
-    </main>
 
-    <!-- Secciones fuera de <main> a propósito: no heredan el fondo del
-         reproductor y cada una puede recibir su propio fondo más adelante. -->
-    <div class="info">
-      <section class="panel" aria-labelledby="about-title">
-        <h2 id="about-title">Sobre la radio</h2>
-        <p>
-          SbiRadio es una emisora comunitaria y un reproductor web minimalista.
-          Un espacio para escuchar música tranquila sin ruido: sin cuentas, sin
-          anuncios y sin distracciones. Abre la página, pulsa reproducir y ya
-          estás escuchando.
-        </p>
-        <p>
-          Distribuido como Software Libre bajo licencia GPLv3. El streaming está
-          provisto por <a href="https://radios.yanapak.org">Yanapak</a>.
-        </p>
-        <ul class="tags">
-          <li>Emisora comunitaria</li>
-          <li>Sin cuentas</li>
-          <li>Sin anuncios</li>
-          <li>Software Libre</li>
-        </ul>
-      </section>
+      <!-- display fijo tipo radio de auto: siempre visible, muestra STANDBY en reposo -->
+      <p class="stream-status" id="stream-status" role="status">
+        <span class="stream-status__text" id="stream-status-text"></span>
+      </p>
 
-      <section class="panel" aria-labelledby="listen-title">
-        <h2 id="listen-title">Dónde escuchar</h2>
-        <p>
-          Además del reproductor de esta página, puedes escuchar el stream desde
-          tu reproductor de música favorito con el archivo de lista. Funciona en
-          VLC, foobar2000 y la mayoría de las apps de radio.
-        </p>
-        <div class="listen-actions">
-          <a
-            class="chip"
-            href="https://radios.yanapak.org/SbiRadio"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Abrir el stream
-          </a>
-          <a class="chip" href="./sbiradio.pls" download="sbiradio.pls">
-            Agregar a un reproductor
-          </a>
-          <button
-            type="button"
-            class="chip chip--button"
-            id="share-button"
-            hidden
-          >
-            Compartir
-          </button>
-        </div>
-        <p class="share-status" id="share-status" role="status"></p>
-      </section>
+      <!-- Oyentes del stream (Icecast). Reserva su espacio aunque no haya datos. -->
+      <p class="listeners" id="listener-count">
+        <span class="listeners__value">—</span>
+        <span class="listeners__label">escuchando ahora</span>
+      </p>
     </div>
 
-    <footer class="end">
-      <div class="end-logo">
-        <img
-          src="./assets/img/Sbi-B.webp"
-          alt="SbiDev Logo"
-          width="160"
-          height="128"
-          draggable="false"
-        />
-        <span class="end-title"> by ~SbiDev</span>
+  </main>
+
+  <!-- Secciones fuera de <main> a propósito: no heredan el fondo del
+         reproductor y cada una puede recibir su propio fondo más adelante. -->
+  <div class="info">
+    <section class="panel" aria-labelledby="about-title">
+      <h2 id="about-title">Sobre la radio</h2>
+      <p>
+        SbiRadio es una emisora comunitaria y un reproductor web minimalista.
+        Un espacio para escuchar música tranquila sin ruido: sin cuentas, sin
+        anuncios y sin distracciones. Abre la página, pulsa reproducir y ya
+        estás escuchando.
+      </p>
+      <p>
+        Distribuido como Software Libre bajo licencia GPLv3. El streaming está
+        provisto por <a href="https://radios.yanapak.org">Yanapak</a>.
+      </p>
+      <ul class="tags">
+        <li>Emisora comunitaria</li>
+        <li>Sin cuentas</li>
+        <li>Sin anuncios</li>
+        <li>Software Libre</li>
+      </ul>
+    </section>
+
+    <section class="panel" aria-labelledby="listen-title">
+      <h2 id="listen-title">Dónde escuchar</h2>
+      <p>
+        Además del reproductor de esta página, puedes escuchar el stream desde
+        tu reproductor de música favorito con el archivo de lista. Funciona en
+        VLC, foobar2000 y la mayoría de las apps de radio.
+      </p>
+      <div class="listen-actions">
+        <a class="chip" href="https://radios.yanapak.org/SbiRadio" target="_blank" rel="noopener noreferrer">
+          Abrir el stream
+        </a>
+        <a class="chip" href="./sbiradio.pls" download="sbiradio.pls">
+          Agregar a un reproductor
+        </a>
+        <button type="button" class="chip chip--button" id="share-button" hidden>
+          Compartir
+        </button>
       </div>
-      <div class="memerandum">
-        <p>
-          &copy; 2026 Radio Comunitaria. Hecho con ❤️ y Software Libre.
-          <a href="./LICENSE" rel="license">GPLv3</a>.
-        </p>
-      </div>
-    </footer>
-  </body>
+      <p class="share-status" id="share-status" role="status"></p>
+    </section>
+  </div>
+
+  <footer class="end">
+    <div class="end-logo">
+      <img src="./assets/img/Sbi-B.webp" alt="SbiDev Logo" width="160" height="128" draggable="false" />
+      <span class="end-title"> by ~SbiDev</span>
+    </div>
+    <div class="memerandum">
+      <p>
+        &copy; 2026 Radio Comunitaria. Hecho con ❤️ y Software Libre.
+        <a href="./LICENSE" rel="license">GPLv3</a>.
+      </p>
+    </div>
+  </footer>
+</body>
+
 </html>
