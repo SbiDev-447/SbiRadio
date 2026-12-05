@@ -93,6 +93,138 @@ const updateBarGradient = (height) => {
   gradientHeight = height;
 };
 
+const drawLiquidSurface = (levels, width, height, now) => {
+  const time = now / 1000;
+  const averageLevel =
+    levels.reduce((total, level) => total + level, 0) / levels.length;
+  const impactPulse = Math.max(0, Math.sin(time * 2.6 + 0.4)) ** 10;
+  const sampleCount = Math.max(80, Math.min(280, Math.ceil(width)));
+  const points = [];
+
+  for (let index = 0; index < sampleCount; index += 1) {
+    const progress = index / (sampleCount - 1);
+    const levelPosition = progress * (levels.length - 1);
+    const lowerIndex = Math.floor(levelPosition);
+    const upperIndex = Math.min(levels.length - 1, lowerIndex + 1);
+    const levelBlend = levelPosition - lowerIndex;
+    const level =
+      levels[lowerIndex] * (1 - levelBlend) + levels[upperIndex] * levelBlend;
+    const leftPhase =
+      progress * Math.PI * 4.6 -
+      time * 3.4 +
+      Math.sin(time * 0.76 + progress * 12) * 0.45;
+    const rightPhase =
+      progress * Math.PI * 4.6 +
+      time * 3 +
+      Math.cos(time * 0.68 + progress * 10) * 0.42;
+    const incomingWaves =
+      (Math.sin(leftPhase) + Math.sin(rightPhase)) * 0.5;
+    const turbulence =
+      Math.sin(progress * Math.PI * 11 - time * 8.4) * 0.11 +
+      Math.sin(progress * Math.PI * 19 + time * 11.6) * 0.045;
+    const collision = Math.exp(-(((progress - 0.5) / 0.13) ** 2)) *
+      impactPulse *
+      (0.12 + averageLevel * 0.28);
+    const waveShape = Math.tanh((incomingWaves + turbulence) * 1.25);
+    const amplitude = height * (0.13 + level * 0.32);
+    const baseY = height * (0.7 - level * 0.04);
+    const y = Math.max(
+      3,
+      Math.min(height - 3, baseY - waveShape * amplitude - collision * height),
+    );
+    points.push({ x: progress * width, y });
+  }
+
+  const traceSurface = (closeToBase) => {
+    const firstPoint = points[0];
+    if (closeToBase) {
+      canvasContext.moveTo(0, height);
+      canvasContext.lineTo(firstPoint.x, firstPoint.y);
+    } else {
+      canvasContext.moveTo(firstPoint.x, firstPoint.y);
+    }
+
+    for (let index = 1; index < points.length; index += 1) {
+      canvasContext.lineTo(points[index].x, points[index].y);
+    }
+
+    if (closeToBase) {
+      canvasContext.lineTo(width, height);
+      canvasContext.closePath();
+    }
+  };
+
+  canvasContext.beginPath();
+  traceSurface(true);
+  canvasContext.fillStyle = barGradient || barColor;
+  canvasContext.shadowColor = barColor;
+  canvasContext.shadowBlur = 12;
+  canvasContext.fill();
+
+  canvasContext.beginPath();
+  traceSurface(false);
+  canvasContext.strokeStyle = "#d8ffe5";
+  canvasContext.lineWidth = 2;
+  canvasContext.lineJoin = "round";
+  canvasContext.shadowColor = barColor;
+  canvasContext.shadowBlur = 12;
+  canvasContext.stroke();
+
+  canvasContext.beginPath();
+  for (let index = 0; index < points.length; index += 1) {
+    const point = points[index];
+    const xRatio = index / (points.length - 1);
+    const rippleY =
+      point.y +
+      height * (0.055 + Math.sin(xRatio * 17 + time * 2.2) * 0.018);
+    if (index === 0) {
+      canvasContext.moveTo(point.x, rippleY);
+    } else {
+      canvasContext.lineTo(point.x, rippleY);
+    }
+  }
+  canvasContext.strokeStyle = "rgb(125 255 168 / 0.42)";
+  canvasContext.lineWidth = 1.5;
+  canvasContext.shadowBlur = 0;
+  canvasContext.stroke();
+
+  if (impactPulse > 0.04) {
+    const impactX = width * (0.5 + Math.sin(time * 1.1) * 0.045);
+    const impactIndex = Math.round(
+      (impactX / width) * (points.length - 1),
+    );
+    const impactY = points[impactIndex].y;
+    canvasContext.save();
+    canvasContext.globalAlpha = Math.min(
+      0.95,
+      impactPulse * (0.65 + averageLevel),
+    );
+    canvasContext.fillStyle = "#e5fff0";
+    canvasContext.shadowColor = "#baffce";
+    canvasContext.shadowBlur = 10;
+
+    for (let index = 0; index < 18; index += 1) {
+      const particleLife = (time * 1.4 + index * 0.17) % 1;
+      const direction = index % 2 === 0 ? -1 : 1;
+      const particleX =
+        impactX +
+        direction * particleLife * width * (0.1 + (index % 4) * 0.018) +
+        Math.sin(time * 9 + index * 2.4) * 3;
+      const particleY =
+        impactY -
+        particleLife * height * (0.16 + (index % 5) * 0.018) +
+        particleLife ** 2 * height * 0.08;
+      const radius = 0.7 + (1 - particleLife) * 1.8;
+
+      canvasContext.beginPath();
+      canvasContext.arc(particleX, particleY, radius, 0, Math.PI * 2);
+      canvasContext.fill();
+    }
+
+    canvasContext.restore();
+  }
+};
+
 const resizeCanvas = () => {
   if (!canvasContext || !visualizerCanvas) return;
 
@@ -292,7 +424,7 @@ const drawFrame = () => {
   const logRange = Math.log(actualUpperCutoff / lowerCutoff);
   let maxBandMagnitude = 0;
 
-  const liquidPoints = [];
+  const liquidLevels = [];
 
   for (let index = 0; index < barCount; index += 1) {
     const lowerFrequency =
@@ -421,16 +553,7 @@ const drawFrame = () => {
         canvasContext.fillRect(x, y, barWidth, segmentHeight);
       }
     } else if (visualizerMode === "liquid") {
-      const liquidMotion =
-        (Math.sin(now * 0.0018 + index * 0.55) * 0.055 +
-          Math.sin(now * 0.0011 - index * 0.32) * 0.035) *
-        (0.35 + level);
-      const liquidLevel = Math.min(1, Math.max(0, level + liquidMotion));
-      const barHeight = Math.max(1.5, liquidLevel * height * 0.9);
-      liquidPoints.push({
-        x: x + barWidth / 2,
-        y: height - barHeight - 2,
-      });
+      liquidLevels.push(level);
     } else {
       const barHeight = Math.max(1.5, level * height * 0.82);
       canvasContext.fillStyle = barGradient || barColor;
@@ -440,76 +563,8 @@ const drawFrame = () => {
     }
   }
 
-  if (visualizerMode === "liquid" && liquidPoints.length > 1) {
-    const firstPoint = liquidPoints[0];
-    const secondPoint = liquidPoints[1];
-    const lastIndex = liquidPoints.length - 1;
-    const lastPoint = liquidPoints[lastIndex];
-    const previousPoint = liquidPoints[lastIndex - 1];
-    const leftSlope =
-      (secondPoint.y - firstPoint.y) / (secondPoint.x - firstPoint.x);
-    const rightSlope =
-      (lastPoint.y - previousPoint.y) / (lastPoint.x - previousPoint.x);
-    liquidPoints.unshift({
-      x: 0,
-      y: Math.max(
-        2,
-        Math.min(height - 2, firstPoint.y - leftSlope * firstPoint.x),
-      ),
-    });
-    liquidPoints.push({
-      x: width,
-      y: Math.max(
-        2,
-        Math.min(height - 2, lastPoint.y + rightSlope * (width - lastPoint.x)),
-      ),
-    });
-
-    const traceLiquidSurface = (closeToBase) => {
-      const firstPoint = liquidPoints[0];
-      if (closeToBase) {
-        canvasContext.moveTo(0, height);
-        canvasContext.lineTo(firstPoint.x, firstPoint.y);
-      } else {
-        canvasContext.moveTo(firstPoint.x, firstPoint.y);
-      }
-
-      for (let index = 1; index < liquidPoints.length - 1; index += 1) {
-        const point = liquidPoints[index];
-        const nextPoint = liquidPoints[index + 1];
-        const midpointX = (point.x + nextPoint.x) / 2;
-        const midpointY = (point.y + nextPoint.y) / 2;
-        canvasContext.quadraticCurveTo(
-          point.x,
-          point.y,
-          midpointX,
-          midpointY,
-        );
-      }
-
-      const lastPoint = liquidPoints[liquidPoints.length - 1];
-      canvasContext.lineTo(lastPoint.x, lastPoint.y);
-      if (closeToBase) {
-        canvasContext.lineTo(width, height);
-        canvasContext.closePath();
-      }
-    };
-
-    canvasContext.beginPath();
-    traceLiquidSurface(true);
-    canvasContext.fillStyle = barGradient || barColor;
-    canvasContext.shadowColor = barColor;
-    canvasContext.shadowBlur = 8;
-    canvasContext.fill();
-
-    canvasContext.beginPath();
-    traceLiquidSurface(false);
-    canvasContext.strokeStyle = barColor;
-    canvasContext.lineWidth = 2;
-    canvasContext.lineCap = "round";
-    canvasContext.lineJoin = "round";
-    canvasContext.shadowBlur = 10;
-    canvasContext.stroke();
+  if (visualizerMode === "liquid" && liquidLevels.length > 1) {
+    drawLiquidSurface(liquidLevels, width, height, now);
   }
 
   animationFrame = window.requestAnimationFrame(drawFrame);
