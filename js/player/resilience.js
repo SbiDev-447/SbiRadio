@@ -39,39 +39,29 @@ let connectingTimer = 0;
 let recoveryInProgress = false;
 let attemptId = 0;
 
+const clearTimer = (timerId) => {
+  if (timerId) clearTimeout(timerId);
+  return 0;
+};
+
 const clearRetry = () => {
-  if (retryTimer) {
-    clearTimeout(retryTimer);
-    retryTimer = 0;
-  }
+  retryTimer = clearTimer(retryTimer);
 };
 
 const clearOnline = () => {
-  if (onlineTimer) {
-    clearTimeout(onlineTimer);
-    onlineTimer = 0;
-  }
+  onlineTimer = clearTimer(onlineTimer);
 };
 
 const clearStable = () => {
-  if (stableTimer) {
-    clearTimeout(stableTimer);
-    stableTimer = 0;
-  }
+  stableTimer = clearTimer(stableTimer);
 };
 
 const clearStalled = () => {
-  if (stalledTimer) {
-    clearTimeout(stalledTimer);
-    stalledTimer = 0;
-  }
+  stalledTimer = clearTimer(stalledTimer);
 };
 
 const clearConnecting = () => {
-  if (connectingTimer) {
-    clearTimeout(connectingTimer);
-    connectingTimer = 0;
-  }
+  connectingTimer = clearTimer(connectingTimer);
 };
 
 export const cancelPendingRecovery = () => {

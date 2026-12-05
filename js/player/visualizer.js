@@ -57,6 +57,16 @@ let magnitudeEnvelope = 0;
 let lastFrameTime = 0;
 let visualizerMode = "cava";
 
+const resetBarState = () => {
+  barLevels?.fill(0);
+  barPeaks?.fill(0);
+  barFalls?.fill(0);
+  previousFrameLevels?.fill(0);
+  segmentedBarLevels?.fill(0);
+  segmentedPeakLevels?.fill(0);
+  segmentedPeakTimers?.fill(0);
+};
+
 const setVisualizerMode = (mode) => {
   if (
     !["cava", "segmented", "wave", "matrix", "circular"].includes(mode) ||
@@ -66,13 +76,7 @@ const setVisualizerMode = (mode) => {
   }
 
   if (mode !== visualizerMode) {
-    barLevels?.fill(0);
-    barPeaks?.fill(0);
-    barFalls?.fill(0);
-    previousFrameLevels?.fill(0);
-    segmentedBarLevels?.fill(0);
-    segmentedPeakLevels?.fill(0);
-    segmentedPeakTimers?.fill(0);
+    resetBarState();
   }
 
   visualizerMode = mode;
@@ -338,13 +342,7 @@ const stopVisualizer = () => {
     animationFrame = 0;
   }
 
-  barLevels?.fill(0);
-  barPeaks?.fill(0);
-  barFalls?.fill(0);
-  previousFrameLevels?.fill(0);
-  segmentedBarLevels?.fill(0);
-  segmentedPeakLevels?.fill(0);
-  segmentedPeakTimers?.fill(0);
+  resetBarState();
   lastFrameTime = 0;
   if (!canvasContext || !visualizerCanvas) return;
 
@@ -358,100 +356,48 @@ const stopVisualizer = () => {
   resizeCanvas();
 };
 
-const drawFrame = () => {
-  animationFrame = 0;
-  if (!audio || audio.paused || audio.ended || !analyser || !canvasContext) {
-    stopVisualizer();
+const drawTimeDomainFrame = (width, height) => {
+  analyser.getByteTimeDomainData(timeDomainData);
+  if (visualizerMode === "circular") {
+    drawCircularWaveform(timeDomainData, width, height);
     return;
   }
 
-  const { width, height } = visualizerCanvas.getBoundingClientRect();
-  if (width <= 0 || height <= 0) {
-    animationFrame = window.requestAnimationFrame(drawFrame);
-    return;
-  }
+  const sampleCount = Math.min(
+    timeDomainData.length,
+    Math.max(2, Math.floor(width * 2)),
+  );
 
-  const now = performance.now();
-  const frameScale = lastFrameTime
-    ? Math.min(3, Math.max(0.25, (now - lastFrameTime) / (1000 / 60)))
-    : 1;
-  lastFrameTime = now;
-  const frameRateMod = (66 / 60) * frameScale;
-  const gravityMod =
-    frameRateMod ** 2.5 * 2 / NOISE_REDUCTION;
-
-  canvasContext.clearRect(0, 0, width, height);
-  updateBarGradient(height);
-  canvasContext.fillStyle = barGradient || barColor;
-  canvasContext.shadowColor = barColor;
-  canvasContext.shadowBlur = 5;
-
-  if (visualizerMode === "wave" || visualizerMode === "circular") {
-    analyser.getByteTimeDomainData(timeDomainData);
-    if (visualizerMode === "circular") {
-      drawCircularWaveform(timeDomainData, width, height);
-      animationFrame = window.requestAnimationFrame(drawFrame);
-      return;
-    }
-
-    const sampleCount = Math.min(
-      timeDomainData.length,
-      Math.max(2, Math.floor(width * 2)),
+  canvasContext.beginPath();
+  for (let index = 0; index < sampleCount; index += 1) {
+    const sampleIndex = Math.floor(
+      (index / (sampleCount - 1)) * (timeDomainData.length - 1),
     );
+    const x = (index / (sampleCount - 1)) * width;
+    const amplitude = (timeDomainData[sampleIndex] - 128) / 128;
+    const y = height * 0.5 - amplitude * height * 0.42;
 
-    canvasContext.beginPath();
-    for (let index = 0; index < sampleCount; index += 1) {
-      const sampleIndex = Math.floor(
-        (index / (sampleCount - 1)) * (timeDomainData.length - 1),
-      );
-      const x = (index / (sampleCount - 1)) * width;
-      const amplitude = (timeDomainData[sampleIndex] - 128) / 128;
-      const y = height * 0.5 - amplitude * height * 0.42;
-
-      if (index === 0) {
-        canvasContext.moveTo(x, y);
-      } else {
-        canvasContext.lineTo(x, y);
-      }
+    if (index === 0) {
+      canvasContext.moveTo(x, y);
+    } else {
+      canvasContext.lineTo(x, y);
     }
-
-    canvasContext.strokeStyle = barColor;
-    canvasContext.lineWidth = 2;
-    canvasContext.lineCap = "round";
-    canvasContext.lineJoin = "round";
-    canvasContext.shadowBlur = 8;
-    canvasContext.stroke();
-    animationFrame = window.requestAnimationFrame(drawFrame);
-    return;
   }
 
-  analyser.getFloatFrequencyData(frequencyData);
+  canvasContext.strokeStyle = barColor;
+  canvasContext.lineWidth = 2;
+  canvasContext.lineCap = "round";
+  canvasContext.lineJoin = "round";
+  canvasContext.shadowBlur = 8;
+  canvasContext.stroke();
+};
 
-  const isMobile = window.matchMedia?.("(max-width: 760px)")?.matches ?? false;
-  const barCount = isMobile ? MOBILE_BAR_COUNT : BAR_COUNT;
+const updateFrequencyLevels = (barCount, frameScale, gravityMod) => {
   if (barCount !== currentBarCount) {
-    barLevels.fill(0);
-    barPeaks.fill(0);
-    barFalls.fill(0);
-    previousFrameLevels.fill(0);
-    segmentedBarLevels.fill(0);
-    segmentedPeakLevels.fill(0);
-    segmentedPeakTimers.fill(0);
+    resetBarState();
     currentBarCount = barCount;
   }
 
-  const barGap = Math.min(5, Math.max(2, width / (barCount * 6)));
-  const barWidth = (width - barGap * (barCount + 1)) / barCount;
-  const segmentGap = 2;
-  const segmentHeight = Math.max(3, Math.min(8, height / 30));
-  const verticalPadding = 8;
-  const segmentCount = Math.max(
-    1,
-    Math.floor(
-      (height - verticalPadding * 2 + segmentGap) /
-        (segmentHeight + segmentGap),
-    ),
-  );
   const binFrequency = audioContext.sampleRate / analyser.fftSize;
   const lowerCutoff = Math.max(LOWER_CUTOFF_FREQUENCY, binFrequency);
   const upperCutoff = Math.min(
@@ -561,6 +507,24 @@ const drawFrame = () => {
           falloffLevel * (1 - NOISE_REDUCTION),
       ),
     );
+  }
+};
+
+const drawFrequencyModes = (width, height, barCount, isMobile) => {
+  const barGap = Math.min(5, Math.max(2, width / (barCount * 6)));
+  const barWidth = (width - barGap * (barCount + 1)) / barCount;
+  const segmentGap = 2;
+  const segmentHeight = Math.max(3, Math.min(8, height / 30));
+  const verticalPadding = 8;
+  const segmentCount = Math.max(
+    1,
+    Math.floor(
+      (height - verticalPadding * 2 + segmentGap) /
+        (segmentHeight + segmentGap),
+    ),
+  );
+
+  for (let index = 0; index < barCount; index += 1) {
     const level = barLevels[index];
     const x = barGap + index * (barWidth + barGap);
 
@@ -646,6 +610,46 @@ const drawFrame = () => {
         canvasContext.fill();
       }
     }
+  }
+};
+
+const drawFrame = () => {
+  animationFrame = 0;
+  if (!audio || audio.paused || audio.ended || !analyser || !canvasContext) {
+    stopVisualizer();
+    return;
+  }
+
+  const { width, height } = visualizerCanvas.getBoundingClientRect();
+  if (width <= 0 || height <= 0) {
+    animationFrame = window.requestAnimationFrame(drawFrame);
+    return;
+  }
+
+  const now = performance.now();
+  const frameScale = lastFrameTime
+    ? Math.min(3, Math.max(0.25, (now - lastFrameTime) / (1000 / 60)))
+    : 1;
+  lastFrameTime = now;
+  const frameRateMod = (66 / 60) * frameScale;
+  const gravityMod =
+    frameRateMod ** 2.5 * 2 / NOISE_REDUCTION;
+
+  canvasContext.clearRect(0, 0, width, height);
+  updateBarGradient(height);
+  canvasContext.fillStyle = barGradient || barColor;
+  canvasContext.shadowColor = barColor;
+  canvasContext.shadowBlur = 5;
+
+  if (visualizerMode === "wave" || visualizerMode === "circular") {
+    drawTimeDomainFrame(width, height);
+  } else {
+    analyser.getFloatFrequencyData(frequencyData);
+    const isMobile =
+      window.matchMedia?.("(max-width: 760px)")?.matches ?? false;
+    const barCount = isMobile ? MOBILE_BAR_COUNT : BAR_COUNT;
+    updateFrequencyLevels(barCount, frameScale, gravityMod);
+    drawFrequencyModes(width, height, barCount, isMobile);
   }
 
   animationFrame = window.requestAnimationFrame(drawFrame);
