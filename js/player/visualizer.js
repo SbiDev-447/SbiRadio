@@ -56,7 +56,10 @@ let lastFrameTime = 0;
 let visualizerMode = "cava";
 
 const setVisualizerMode = (mode) => {
-  if (!["cava", "segmented", "wave"].includes(mode) || !visualizerDisplay) {
+  if (
+    !["cava", "segmented", "wave", "liquid"].includes(mode) ||
+    !visualizerDisplay
+  ) {
     return;
   }
 
@@ -289,6 +292,8 @@ const drawFrame = () => {
   const logRange = Math.log(actualUpperCutoff / lowerCutoff);
   let maxBandMagnitude = 0;
 
+  const liquidPoints = [];
+
   for (let index = 0; index < barCount; index += 1) {
     const lowerFrequency =
       lowerCutoff * Math.exp((index / barCount) * logRange);
@@ -415,6 +420,12 @@ const drawFrame = () => {
         canvasContext.shadowBlur = isPeak || isActive ? 5 : 0;
         canvasContext.fillRect(x, y, barWidth, segmentHeight);
       }
+    } else if (visualizerMode === "liquid") {
+      const barHeight = Math.max(1.5, level * height * 0.82);
+      liquidPoints.push({
+        x: x + barWidth / 2,
+        y: height - barHeight - 2,
+      });
     } else {
       const barHeight = Math.max(1.5, level * height * 0.82);
       canvasContext.fillStyle = barGradient || barColor;
@@ -422,6 +433,54 @@ const drawFrame = () => {
       canvasContext.shadowBlur = 5;
       canvasContext.fillRect(x, height - barHeight - 2, barWidth, barHeight);
     }
+  }
+
+  if (visualizerMode === "liquid" && liquidPoints.length > 1) {
+    const traceLiquidSurface = (closeToBase) => {
+      const firstPoint = liquidPoints[0];
+      if (closeToBase) {
+        canvasContext.moveTo(0, height);
+        canvasContext.lineTo(firstPoint.x, firstPoint.y);
+      } else {
+        canvasContext.moveTo(firstPoint.x, firstPoint.y);
+      }
+
+      for (let index = 1; index < liquidPoints.length - 1; index += 1) {
+        const point = liquidPoints[index];
+        const nextPoint = liquidPoints[index + 1];
+        const midpointX = (point.x + nextPoint.x) / 2;
+        const midpointY = (point.y + nextPoint.y) / 2;
+        canvasContext.quadraticCurveTo(
+          point.x,
+          point.y,
+          midpointX,
+          midpointY,
+        );
+      }
+
+      const lastPoint = liquidPoints[liquidPoints.length - 1];
+      canvasContext.lineTo(lastPoint.x, lastPoint.y);
+      if (closeToBase) {
+        canvasContext.lineTo(width, height);
+        canvasContext.closePath();
+      }
+    };
+
+    canvasContext.beginPath();
+    traceLiquidSurface(true);
+    canvasContext.fillStyle = barGradient || barColor;
+    canvasContext.shadowColor = barColor;
+    canvasContext.shadowBlur = 8;
+    canvasContext.fill();
+
+    canvasContext.beginPath();
+    traceLiquidSurface(false);
+    canvasContext.strokeStyle = barColor;
+    canvasContext.lineWidth = 2;
+    canvasContext.lineCap = "round";
+    canvasContext.lineJoin = "round";
+    canvasContext.shadowBlur = 10;
+    canvasContext.stroke();
   }
 
   animationFrame = window.requestAnimationFrame(drawFrame);
