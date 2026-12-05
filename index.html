@@ -135,6 +135,31 @@
 
   </main>
 
+  <div
+    class="visualizer-mode"
+    id="visualizer-mode-controls"
+    role="group"
+    aria-label="Estilo del visualizador"
+    hidden
+  >
+    <button
+      class="visualizer-mode__button"
+      type="button"
+      data-visualizer-mode="cava"
+      aria-pressed="true"
+    >
+      CAVA
+    </button>
+    <button
+      class="visualizer-mode__button"
+      type="button"
+      data-visualizer-mode="segmented"
+      aria-pressed="false"
+    >
+      Segmentado
+    </button>
+  </div>
+
   <!-- Secciones fuera de <main> a propósito: no heredan el fondo del
          reproductor y cada una puede recibir su propio fondo más adelante. -->
   <div class="info">

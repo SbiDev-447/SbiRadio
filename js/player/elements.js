@@ -29,6 +29,11 @@ export const statusBoard = document.getElementById("stream-status");
 export const statusText = document.getElementById("stream-status-text");
 export const visualizerDisplay = document.getElementById("visualizer-display");
 export const visualizerCanvas = document.getElementById("audio-visualizer");
+export const visualizerModeControls = document.getElementById(
+  "visualizer-mode-controls",
+);
+export const visualizerModeButtons =
+  visualizerModeControls?.querySelectorAll("[data-visualizer-mode]") ?? [];
 
 export const listenerCount = document.getElementById("listener-count");
 export const listenerValue = listenerCount?.querySelector(".listeners__value");

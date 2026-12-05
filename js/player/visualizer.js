@@ -2,29 +2,70 @@
   SbiRadio - Tu Emisora · audio spectrum display.
 */
 
-import { audio, visualizerCanvas, visualizerDisplay } from "./elements.js";
+import {
+  audio,
+  visualizerCanvas,
+  visualizerDisplay,
+  visualizerModeButtons,
+  visualizerModeControls,
+} from "./elements.js";
 
 const BAR_COUNT = 20;
-const ATTACK_SMOOTHING = 0.28;
-const RELEASE_SMOOTHING = 0.1;
-const MAX_VISUAL_FREQUENCY = 8000;
-const PEAK_HOLD_FRAMES = 12;
-const PEAK_FALL_RATE = 0.012;
+const MOBILE_BAR_COUNT = 12;
 const IDLE_SEGMENT_COLOR = "#173b2b";
 const PEAK_COLOR = "#e0b84c";
+const SEGMENTED_ATTACK = 0.32;
+const SEGMENTED_RELEASE = 0.08;
+const SEGMENTED_PEAK_HOLD_FRAMES = 8;
+const SEGMENTED_PEAK_FALL_RATE = 0.018;
+const LOWER_CUTOFF_FREQUENCY = 50;
+const UPPER_CUTOFF_FREQUENCY = 10000;
+const FREQUENCY_EQ_EXPONENT = 0.85;
+const NOISE_REDUCTION = 0.78;
+const NOISE_FLOOR_DB = -85;
+const FALL_STEP = 0.028;
+const AUTOSENS_TARGET_LEVEL = 0.82;
+const AUTOSENS_ENVELOPE_ATTACK = 0.18;
+const AUTOSENS_ENVELOPE_RELEASE = 0.04;
+const AUTOSENS_GAIN_ATTACK = 0.15;
+const AUTOSENS_GAIN_RELEASE = 0.02;
+const MAX_SENSITIVITY = 1000;
 
 let audioContext;
 let analyser;
 let frequencyData;
+let bandMagnitudes;
 let barLevels;
-let peakLevels;
-let peakTimers;
+let barPeaks;
+let barFalls;
+let previousFrameLevels;
+let segmentedBarLevels;
+let segmentedPeakLevels;
+let segmentedPeakTimers;
 let canvasContext;
 let animationFrame = 0;
 let barColor = "#7dffa8";
 let barGradient;
 let gradientHeight = 0;
 let analysisUnavailable = false;
+let currentBarCount = BAR_COUNT;
+let sensitivity = 1;
+let magnitudeEnvelope = 0;
+let lastFrameTime = 0;
+let visualizerMode = "cava";
+
+const setVisualizerMode = (mode) => {
+  if (!["cava", "segmented"].includes(mode) || !visualizerDisplay) return;
+
+  visualizerMode = mode;
+  visualizerDisplay.dataset.mode = mode;
+  visualizerModeButtons.forEach((button) => {
+    button.setAttribute(
+      "aria-pressed",
+      String(button.dataset.visualizerMode === mode),
+    );
+  });
+};
 
 const updateBarGradient = (height) => {
   if (!canvasContext || height <= 0 || gradientHeight === height) return;
@@ -71,16 +112,23 @@ const createAudioGraph = () => {
     context = new AudioContextConstructor();
     source = context.createMediaElementSource(audio);
     nextAnalyser = context.createAnalyser();
-    nextAnalyser.fftSize = 512;
-    nextAnalyser.smoothingTimeConstant = 0.84;
+    nextAnalyser.fftSize = 4096;
+    nextAnalyser.smoothingTimeConstant = 0.25;
+    nextAnalyser.minDecibels = -100;
+    nextAnalyser.maxDecibels = 0;
     source.connect(nextAnalyser);
     nextAnalyser.connect(context.destination);
     audioContext = context;
     analyser = nextAnalyser;
-    frequencyData = new Uint8Array(analyser.frequencyBinCount);
+    frequencyData = new Float32Array(analyser.frequencyBinCount);
+    bandMagnitudes = new Float32Array(BAR_COUNT);
     barLevels = new Float32Array(BAR_COUNT);
-    peakLevels = new Float32Array(BAR_COUNT);
-    peakTimers = new Uint8Array(BAR_COUNT);
+    barPeaks = new Float32Array(BAR_COUNT);
+    barFalls = new Float32Array(BAR_COUNT);
+    previousFrameLevels = new Float32Array(BAR_COUNT);
+    segmentedBarLevels = new Float32Array(BAR_COUNT);
+    segmentedPeakLevels = new Float32Array(BAR_COUNT);
+    segmentedPeakTimers = new Uint8Array(BAR_COUNT);
     return true;
   } catch {
     if (source && context) {
@@ -106,8 +154,13 @@ const stopVisualizer = () => {
   }
 
   barLevels?.fill(0);
-  peakLevels?.fill(0);
-  peakTimers?.fill(0);
+  barPeaks?.fill(0);
+  barFalls?.fill(0);
+  previousFrameLevels?.fill(0);
+  segmentedBarLevels?.fill(0);
+  segmentedPeakLevels?.fill(0);
+  segmentedPeakTimers?.fill(0);
+  lastFrameTime = 0;
   if (!canvasContext || !visualizerCanvas) return;
 
   canvasContext.setTransform(1, 0, 0, 1, 0, 0);
@@ -133,26 +186,37 @@ const drawFrame = () => {
     return;
   }
 
-  analyser.getByteFrequencyData(frequencyData);
+  const now = performance.now();
+  const frameScale = lastFrameTime
+    ? Math.min(3, Math.max(0.25, (now - lastFrameTime) / (1000 / 60)))
+    : 1;
+  lastFrameTime = now;
+  const frameRateMod = (66 / 60) * frameScale;
+  const gravityMod =
+    frameRateMod ** 2.5 * 2 / NOISE_REDUCTION;
+
+  analyser.getFloatFrequencyData(frequencyData);
   canvasContext.clearRect(0, 0, width, height);
   updateBarGradient(height);
   canvasContext.fillStyle = barGradient || barColor;
   canvasContext.shadowColor = barColor;
   canvasContext.shadowBlur = 5;
 
-  const barGap = Math.min(5, Math.max(2, width / (BAR_COUNT * 6)));
-  const barWidth = (width - barGap * (BAR_COUNT + 1)) / BAR_COUNT;
-  const usableBins = Math.max(1, Math.floor(frequencyData.length * 0.85));
-  const binFrequency = audioContext.sampleRate / analyser.fftSize;
-  const maxBin = Math.max(
-    1,
-    Math.min(
-      usableBins - 1,
-      Math.floor(MAX_VISUAL_FREQUENCY / binFrequency),
-    ),
-  );
-  const maxLogBin = Math.log(maxBin);
-  const bandCount = BAR_COUNT;
+  const isMobile = window.matchMedia?.("(max-width: 760px)")?.matches ?? false;
+  const barCount = isMobile ? MOBILE_BAR_COUNT : BAR_COUNT;
+  if (barCount !== currentBarCount) {
+    barLevels.fill(0);
+    barPeaks.fill(0);
+    barFalls.fill(0);
+    previousFrameLevels.fill(0);
+    segmentedBarLevels.fill(0);
+    segmentedPeakLevels.fill(0);
+    segmentedPeakTimers.fill(0);
+    currentBarCount = barCount;
+  }
+
+  const barGap = Math.min(5, Math.max(2, width / (barCount * 6)));
+  const barWidth = (width - barGap * (barCount + 1)) / barCount;
   const segmentGap = 2;
   const segmentHeight = Math.max(3, Math.min(8, height / 30));
   const verticalPadding = 8;
@@ -163,66 +227,152 @@ const drawFrame = () => {
         (segmentHeight + segmentGap),
     ),
   );
+  const binFrequency = audioContext.sampleRate / analyser.fftSize;
+  const lowerCutoff = Math.max(LOWER_CUTOFF_FREQUENCY, binFrequency);
+  const upperCutoff = Math.min(
+    UPPER_CUTOFF_FREQUENCY,
+    audioContext.sampleRate / 2,
+  );
+  const highestBin = Math.min(
+    frequencyData.length - 1,
+    Math.floor(upperCutoff / binFrequency),
+  );
+  const actualUpperCutoff = highestBin * binFrequency;
+  const logRange = Math.log(actualUpperCutoff / lowerCutoff);
+  let maxBandMagnitude = 0;
 
-  for (let index = 0; index < BAR_COUNT; index += 1) {
+  for (let index = 0; index < barCount; index += 1) {
+    const lowerFrequency =
+      lowerCutoff * Math.exp((index / barCount) * logRange);
+    const upperFrequency =
+      lowerCutoff * Math.exp(((index + 1) / barCount) * logRange);
     const firstBin = Math.max(
       1,
-      Math.floor(Math.exp((index / bandCount) * maxLogBin)),
+      Math.min(highestBin, Math.ceil(lowerFrequency / binFrequency)),
     );
-    const lastBin = Math.max(
-      firstBin,
-      Math.min(
-        maxBin,
-        Math.ceil(Math.exp(((index + 1) / bandCount) * maxLogBin)),
-      ),
+    const lastBin = Math.min(
+      highestBin,
+      Math.max(firstBin, Math.floor(upperFrequency / binFrequency)),
     );
-    let targetLevel = 0;
+    let magnitudeSum = 0;
+    let binCount = 0;
     for (let bin = firstBin; bin <= lastBin; bin += 1) {
-      targetLevel = Math.max(targetLevel, frequencyData[bin] / 255);
+      const decibels = frequencyData[bin];
+      if (!Number.isFinite(decibels) || decibels <= NOISE_FLOOR_DB) {
+        continue;
+      }
+
+      magnitudeSum += 10 ** (decibels / 20);
+      binCount += 1;
     }
 
-    const smoothing =
-      targetLevel > barLevels[index]
-        ? ATTACK_SMOOTHING
-        : RELEASE_SMOOTHING;
-    barLevels[index] += (targetLevel - barLevels[index]) * smoothing;
-    const level = barLevels[index];
-    if (level >= peakLevels[index]) {
-      peakLevels[index] = level;
-      peakTimers[index] = PEAK_HOLD_FRAMES;
-    } else if (peakTimers[index] > 0) {
-      peakTimers[index] -= 1;
+    const meanMagnitude = binCount > 0 ? magnitudeSum / binCount : 0;
+    const equalizer = (upperFrequency / LOWER_CUTOFF_FREQUENCY) ** FREQUENCY_EQ_EXPONENT;
+    bandMagnitudes[index] = meanMagnitude * equalizer;
+    maxBandMagnitude = Math.max(maxBandMagnitude, bandMagnitudes[index]);
+  }
+
+  if (maxBandMagnitude > 0.00005) {
+    const envelopeRate =
+      maxBandMagnitude > magnitudeEnvelope
+        ? AUTOSENS_ENVELOPE_ATTACK
+        : AUTOSENS_ENVELOPE_RELEASE;
+    const envelopeBlend = 1 - (1 - envelopeRate) ** frameScale;
+    magnitudeEnvelope +=
+      (maxBandMagnitude - magnitudeEnvelope) * envelopeBlend;
+
+    const targetSensitivity = Math.min(
+      MAX_SENSITIVITY,
+      AUTOSENS_TARGET_LEVEL / Math.max(magnitudeEnvelope, 0.00001),
+    );
+    const sensitivityRate =
+      targetSensitivity < sensitivity
+        ? AUTOSENS_GAIN_ATTACK
+        : AUTOSENS_GAIN_RELEASE;
+    const sensitivityBlend = 1 - (1 - sensitivityRate) ** frameScale;
+    sensitivity += (targetSensitivity - sensitivity) * sensitivityBlend;
+  }
+  sensitivity = Math.max(0.001, Math.min(MAX_SENSITIVITY, sensitivity));
+
+  for (let index = 0; index < barCount; index += 1) {
+    const targetLevel = Math.min(1, bandMagnitudes[index] * sensitivity);
+    const segmentedSmoothing =
+      targetLevel > segmentedBarLevels[index]
+        ? SEGMENTED_ATTACK
+        : SEGMENTED_RELEASE;
+    segmentedBarLevels[index] +=
+      (targetLevel - segmentedBarLevels[index]) * segmentedSmoothing;
+
+    if (segmentedBarLevels[index] >= segmentedPeakLevels[index]) {
+      segmentedPeakLevels[index] = segmentedBarLevels[index];
+      segmentedPeakTimers[index] = SEGMENTED_PEAK_HOLD_FRAMES;
+    } else if (segmentedPeakTimers[index] > 0) {
+      segmentedPeakTimers[index] -= 1;
     } else {
-      peakLevels[index] = Math.max(
-        level,
-        peakLevels[index] - PEAK_FALL_RATE,
+      segmentedPeakLevels[index] = Math.max(
+        segmentedBarLevels[index],
+        segmentedPeakLevels[index] - SEGMENTED_PEAK_FALL_RATE * frameScale,
       );
     }
 
-    const activeSegments = Math.round(level * segmentCount);
-    const peakSegment = Math.min(
-      segmentCount - 1,
-      Math.floor(peakLevels[index] * segmentCount),
+    let falloffLevel = targetLevel;
+
+    if (targetLevel < previousFrameLevels[index]) {
+      barFalls[index] += FALL_STEP * frameScale;
+      falloffLevel =
+        barPeaks[index] *
+        (1 - barFalls[index] ** 2 * gravityMod);
+      falloffLevel = Math.max(0, falloffLevel);
+    } else {
+      barPeaks[index] = targetLevel;
+      barFalls[index] = 0;
+    }
+    previousFrameLevels[index] = falloffLevel;
+
+    barLevels[index] = Math.min(
+      1,
+      Math.max(
+        0,
+        barLevels[index] * NOISE_REDUCTION +
+          falloffLevel * (1 - NOISE_REDUCTION),
+      ),
     );
+    const level = barLevels[index];
     const x = barGap + index * (barWidth + barGap);
 
-    for (let segment = 0; segment < segmentCount; segment += 1) {
-      const y =
-        height -
-        verticalPadding -
-        segmentHeight -
-        segment * (segmentHeight + segmentGap);
-      const isPeak = peakLevels[index] > 0.02 && segment === peakSegment;
-      const isActive = segment < activeSegments;
+    if (visualizerMode === "segmented") {
+      const segmentedLevel = segmentedBarLevels[index];
+      const activeSegments = Math.round(segmentedLevel * segmentCount);
+      const peakSegment = Math.min(
+        segmentCount - 1,
+        Math.floor(segmentedPeakLevels[index] * segmentCount),
+      );
 
-      canvasContext.fillStyle = isPeak
-        ? PEAK_COLOR
-        : isActive
-          ? barGradient || barColor
-          : IDLE_SEGMENT_COLOR;
-      canvasContext.shadowColor = isPeak ? PEAK_COLOR : barColor;
-      canvasContext.shadowBlur = isPeak || isActive ? 5 : 0;
-      canvasContext.fillRect(x, y, barWidth, segmentHeight);
+      for (let segment = 0; segment < segmentCount; segment += 1) {
+        const y =
+          height -
+          verticalPadding -
+          segmentHeight -
+          segment * (segmentHeight + segmentGap);
+        const isPeak =
+          segmentedPeakLevels[index] > 0.02 && segment === peakSegment;
+        const isActive = segment < activeSegments;
+
+        canvasContext.fillStyle = isPeak
+          ? PEAK_COLOR
+          : isActive
+            ? barGradient || barColor
+            : IDLE_SEGMENT_COLOR;
+        canvasContext.shadowColor = isPeak ? PEAK_COLOR : barColor;
+        canvasContext.shadowBlur = isPeak || isActive ? 5 : 0;
+        canvasContext.fillRect(x, y, barWidth, segmentHeight);
+      }
+    } else {
+      const barHeight = Math.max(1.5, level * height * 0.82);
+      canvasContext.fillStyle = barGradient || barColor;
+      canvasContext.shadowColor = barColor;
+      canvasContext.shadowBlur = 5;
+      canvasContext.fillRect(x, height - barHeight - 2, barWidth, barHeight);
     }
   }
 
@@ -257,6 +407,15 @@ export const initVisualizer = () => {
     getComputedStyle(visualizerDisplay)
       .getPropertyValue("--visualizer-color")
       .trim() || barColor;
+  setVisualizerMode("cava");
+  if (visualizerModeControls && visualizerModeButtons.length > 0) {
+    visualizerModeControls.hidden = false;
+    visualizerModeButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        setVisualizerMode(button.dataset.visualizerMode);
+      });
+    });
+  }
   resizeCanvas();
   window.addEventListener("resize", resizeCanvas);
   audio.addEventListener("play", startVisualizer);
